@@ -38,6 +38,7 @@
 | D31 | `UNSAFE_PortalProvider` stays behind one internal module, is never public API, and carries no stability claim. Introduce React Aria dependencies in the first implementation story that needs them (possibly E02-S04); require dependency-tree inspection, compatible exact pins, duplicate-instance detection and behavioural context/layer regression tests | Approved (checkpoint 6) |
 | D32 | Root-level themed overlay layers approved as the overlay architecture; contracts (scope identity, layer ownership, registration and cleanup, nested inheritance, override precedence, stacking, SSR, StrictMode, multiple roots, unmount while open, supported properties) are defined in ADR 0003 or a separate ADR; token architecture stays ADR 0003's primary responsibility; arbitrary inherited CSS is not assumed to reach layers | Approved (checkpoint 6); design not started |
 | D33 | Bundle budgets are set from measurements before the first public release (E04-S04); project `.nvmrc` pinned to Node 24.24.0 (development and build only; created in E01-S11); first vertical slice: Button, Typography, Input, Dialog, Select, Tooltip with Pitlane and Meadowlight (names and values subject to visual approval) | Approved (checkpoint 6) |
+| D34 | E01-S11 approved: exact dev pins `typescript` 7.1.2, `react` 19.3.1, `react-dom` 19.3.1, `@types/react` 19.3.4, `@types/react-dom` 19.3.0; peers `react` and `react-dom` `^18.2 \|\| ^19`; no runtime dependencies; `@types/node` dropped; `private: true` until release; no consumer `engines`; project `.nvmrc` 24.24.0. React Aria and consumer-testing dependencies stay deferred. E04-S05 must also test React 18.2.0 | Approved (checkpoint 8) |
 
 ## 1. Vision
 A React + TypeScript UI library and design system where curated cinematic themes are first-class: `<CinemaProvider theme="...">` re-identifies a whole application without changing component code. Distributed eventually as open source on npm.
@@ -92,7 +93,7 @@ Rule: any epic needing new architecture starts with an architecture-design story
 - E01-S07 Preserve research artifacts in `docs/research/` with evidence labels and open unknowns.
 - E01-S10 (docs only): record the feasibility decisions: ADR 0001 amendment (build tool B3) and ADR 0002 (headless foundation); decision-log, story-status and risk-assignment updates in this file. AC: ADRs contain the matrices, measured results, rejected alternatives, limitations and assigned unknowns; public-private scan clean; <= 400 changed lines. Status: drafted, awaiting owner review.
 - E01-S10b (docs only): sanitized feasibility evidence summaries under `docs/research/` (no spike directories, `node_modules`, build outputs, raw logs or local paths). Starts after E01-S10 is accepted.
-- E01-S11 Production package skeleton: `package.json` (exports map, `sideEffects` limited to CSS, peers `react`/`react-dom`), `tsconfig.json`, the CSS script, `.nvmrc` (24.24.0), placeholder entry. Dependencies need explicit owner approval; packed-package consumer tests for React 18 and 19 (runtime and declarations) follow in E04-S05.
+- E01-S11 Production package skeleton: `package.json` (exports map, `sideEffects` limited to CSS, peers `react`/`react-dom`), `tsconfig.json`, the CSS script, `.nvmrc` (24.24.0), placeholder entry. Dependencies need explicit owner approval; packed-package consumer tests for React 18 and 19 (runtime and declarations) follow in E04-S05. Acceptance tests that need real components (directive preservation, per-module output) use a temporary out-of-repo fixture and are re-run in the first component story.
 - E01-S12 Production-scale build revalidation after the first vertical slice (CSS processing needs, declarations, tree-shaking, build time); introduce extra CSS tooling only for demonstrated requirements.
 
 ### E02 Token and theme architecture (M1)
@@ -113,7 +114,7 @@ Rule: any epic needing new architecture starts with an architecture-design story
 
 ### E04 Quality and release infrastructure (M1)
 - E04-S01 Architecture-design: test pyramid, CI, size budgets, API-surface checks, consumer fixtures, release flow (ADR 0004). Includes npm >= 11.5.1/Node >= 22.14 for trusted publishing (VERIFIED).
-- E04-S02 CI skeleton (typecheck, lint, unit). E04-S03 component test harness (Vitest + RTL + vitest-axe/axe; browser-mode decision). E04-S04 size-limit and exports snapshot. E04-S05 Vite and Next consumer fixtures from packed tarball. E04-S06 SSR hydration tests. E04-S07 visual regression for theme gallery. E04-S08 release workflow with manual approval (never auto-publish).
+- E04-S02 CI skeleton (typecheck, lint, unit). E04-S03 component test harness (Vitest + RTL + vitest-axe/axe; browser-mode decision). E04-S04 size-limit and exports snapshot. E04-S05 Vite and Next consumer fixtures from packed tarball; lanes React 18.2.0 (minimum supported), 18.3.1 and 19, each testing runtime behaviour and declaration compatibility with matching `@types/react` and `skipLibCheck: false`. E04-S06 SSR hydration tests. E04-S07 visual regression for theme gallery. E04-S08 release workflow with manual approval (never auto-publish).
 
 ### E05 Tier 1 components (M2)
 - E05-S01 Architecture-design: component conventions (compound components, asChild, slots, data-attributes, controllable-state hook, forwardRef/React-version policy, form integration, naming) (ADR 0005). 
@@ -173,8 +174,10 @@ A story is Done only when its acceptance criteria and evidence are satisfied and
 | E01-S05 Repository init | **Done** | Evidence: local identity verified; remote verified (E01-S09); initial commit `a6294b1` (30 files, 2,771 added, 0 deleted, one-time exception D23). Pushed by the owner to `danny1105/chromaframe` (public, default branch `main`, 2026-12-23); commits `a6294b1`, `64257dc`. |
 | E01-S09 Remote naming | **Done** | Evidence (owner-run): `git ls-remote` over the personal SSH alias succeeded with empty output (repo exists, no refs); `gh auth status` active account `danny1105`; `gh repo view` → `danny1105/chromaframe`, PUBLIC; `origin` set to the lowercase URL via the personal host alias. Nothing pushed. Note: repo is public, so commit contents are publicly visible once pushed. |
 | E01-S06, E01-S06b, E01-S08 | Open / not started | |
-| E01-S10 | Drafted | Documentation drafted unstaged; awaiting owner review (not committed). Originally proposed as the build-tool evaluation story; its ADR content is the ADR 0001 amendment. |
-| E01-S10b, E01-S11, E01-S12 | Proposed (approved to add) | Added at checkpoint 6; E01-S11 dependencies are not yet approved for installation. |
+| E01-S10 | Committed and pushed (`6a2b3b5`) | Awaiting owner acceptance of the ADRs. Originally proposed as the build-tool evaluation story; its ADR content is the ADR 0001 amendment. |
+| E01-S10b | Committed locally (`e037142`) | Sanitized evidence in `docs/research/feasibility/`; awaiting owner acceptance. |
+| E01-S11 | Drafted | Skeleton drafted unstaged; dependencies approved (D34), installation pending the owner. |
+| E01-S12 | Proposed (approved to add) | After the first vertical slice. |
 | E01-S03 Name decision | Open | Trademark clearance outstanding. |
 | E03 theme stories | Open | Directions approved; visual review pending. |
 | All others | Proposed | |
