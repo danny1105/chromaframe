@@ -9,7 +9,7 @@
 - Agents never stage, commit, push, merge, publish, comment or review without an explicit instruction for that exact action; they draft to a file and give the command. Agents never merge their own work.
 
 ## 2. Workflow [APPROVED]
-Planning-first; stable epic/story IDs; architecture-design story first for architecture-dependent epics; architecture approval before dependent implementation; small independently reviewable changes; owner approves and merges; **squash-merge**; dependency approval; explicit release approval; tests and documentation are part of the Definition of Done. Proposed details: protected `main`, branches `<story-id>-<slug>`, one story = one PR, Conventional Commit squash titles; agent-authored commits and PRs end with the attribution line set by the owner's organization.
+Planning-first; stable epic/story IDs; architecture-design story first for architecture-dependent epics; architecture approval before dependent implementation; small independently reviewable changes; owner approves and merges; **squash-merge**; dependency approval; explicit release approval; tests and documentation are part of the Definition of Done. Proposed details: protected `main`, branches `<story-id>-<slug>`, one story = one PR, Conventional Commit squash titles. Per decision D28 (approved), commit messages and PR descriptions carry no attribution trailer; agent-assisted work does not append an organization or AI-generated attribution line.
 
 ## 3. Changed-line cap [APPROVED]
 
