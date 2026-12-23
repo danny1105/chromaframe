@@ -173,10 +173,11 @@ A story is Done only when its acceptance criteria and evidence are satisfied and
 | E01-S02 Spike | Open | Executed (React 19 and 18; Chromium, Firefox, WebKit; SSR; bundle; isolation). Decision D30 approved; ADR 0002 drafted in E01-S10, awaiting owner acceptance. Becomes Done when the owner accepts the merged ADR. Original spike workspaces retained until the owner approves deletion. |
 | E01-S05 Repository init | **Done** | Evidence: local identity verified; remote verified (E01-S09); initial commit `a6294b1` (30 files, 2,771 added, 0 deleted, one-time exception D23). Pushed by the owner to `danny1105/chromaframe` (public, default branch `main`, 2026-12-23); commits `a6294b1`, `64257dc`. |
 | E01-S09 Remote naming | **Done** | Evidence (owner-run): `git ls-remote` over the personal SSH alias succeeded with empty output (repo exists, no refs); `gh auth status` active account `danny1105`; `gh repo view` → `danny1105/chromaframe`, PUBLIC; `origin` set to the lowercase URL via the personal host alias. Nothing pushed. Note: repo is public, so commit contents are publicly visible once pushed. |
-| E01-S06, E01-S06b, E01-S08 | Open / not started | |
+| E01-S06, E01-S08 | Open / not started | |
 | E01-S10 | Committed and pushed (`6a2b3b5`) | Awaiting owner acceptance of the ADRs. Originally proposed as the build-tool evaluation story; its ADR content is the ADR 0001 amendment. |
 | E01-S10b | Committed locally (`e037142`) | Sanitized evidence in `docs/research/feasibility/`; awaiting owner acceptance. |
-| E01-S11 | Drafted | Skeleton drafted unstaged; dependencies approved (D34), installation pending the owner. |
+| E01-S06b | Drafted | Identity guard drafted unstaged (tracked hook, `scripts/check-identity.mjs`, tests); awaiting owner review. The owner activates `core.hooksPath` locally. |
+| E01-S11 | Committed and pushed (`c56c81f`) | Awaiting owner acceptance. |
 | E01-S12 | Proposed (approved to add) | After the first vertical slice. |
 | E01-S03 Name decision | Open | Trademark clearance outstanding. |
 | E03 theme stories | Open | Directions approved; visual review pending. |

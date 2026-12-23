@@ -33,7 +33,9 @@
   "scripts": {
     "clean": "node scripts/clean.mjs",
     "build": "node scripts/clean.mjs && tsc -p tsconfig.json && node scripts/build-css.mjs",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "check-identity": "node scripts/check-identity.mjs",
+    "test:scripts": "node --test scripts/*.test.mjs"
   },
   "devDependencies": {
     "@types/react": "19.3.4",
