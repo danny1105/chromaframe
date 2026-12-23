@@ -176,7 +176,7 @@ A story is Done only when its acceptance criteria and evidence are satisfied and
 | E01-S06, E01-S08 | Open / not started | |
 | E01-S10 | Committed and pushed (`6a2b3b5`) | Awaiting owner acceptance of the ADRs. Originally proposed as the build-tool evaluation story; its ADR content is the ADR 0001 amendment. |
 | E01-S10b | Committed locally (`e037142`) | Sanitized evidence in `docs/research/feasibility/`; awaiting owner acceptance. |
-| E01-S06b | Drafted | Identity guard drafted unstaged (tracked hook, `scripts/check-identity.mjs`, tests); awaiting owner review. The owner activates `core.hooksPath` locally. |
+| E01-S06b | Committed locally (`3900341`), awaiting owner acceptance | Identity guard (tracked hook, `scripts/check-identity.mjs`, tests); not yet pushed. The owner activates `core.hooksPath` locally; the first push is the live end-to-end test. |
 | E01-S11 | Committed and pushed (`c56c81f`) | Awaiting owner acceptance. |
 | E01-S12 | Proposed (approved to add) | After the first vertical slice. |
 | E01-S03 Name decision | Open | Trademark clearance outstanding. |
