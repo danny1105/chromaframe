@@ -161,7 +161,7 @@ A story is Done only when its acceptance criteria and evidence are satisfied and
 | E07-S02 Application research | **Done** | AC: validate the coverage matrix against real applications, read-only. Evidence: private research notes (not published); generalized findings in section 16; matrix addendum; scope adjustments approved (D18). Limitation recorded: only one examined application provides UI evidence. |
 | E01-S01 Architecture ADR | Open | ADR 0001 Accepted for directions only (D24). Build-tool and package-export selection continue via the build-tool evaluation (proposed new story E01-S10). |
 | E01-S02 Spike | Open | Plan approved (D26); in progress (partial jsdom results; browser and React 18 lanes pending installs). |
-| E01-S05 Repository init | **Open (by owner decision)** | Remote verified (see E01-S09). Remaining: initial foundation commit approval. |
+| E01-S05 Repository init | **Done** | Evidence: local identity verified; remote verified (E01-S09); initial commit `a6294b1` (30 files, 2,771 added, 0 deleted, one-time exception D23). Not pushed; push needs separate owner approval. |
 | E01-S09 Remote naming | **Done** | Evidence (owner-run): `git ls-remote` over the personal SSH alias succeeded with empty output (repo exists, no refs); `gh auth status` active account `danny1105`; `gh repo view` → `danny1105/chromaframe`, PUBLIC; `origin` set to the lowercase URL via the personal host alias. Nothing pushed. Note: repo is public, so commit contents are publicly visible once pushed. |
 | E01-S06, E01-S06b, E01-S08, E01-S10 | Open / not started | E01-S10 (new): build-tool evaluation and selection ADR. |
 | E01-S03 Name decision | Open | Trademark clearance outstanding. |
