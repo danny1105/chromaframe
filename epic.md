@@ -41,6 +41,7 @@
 | D34 | E01-S11 approved: exact dev pins `typescript` 7.1.2, `react` 19.3.1, `react-dom` 19.3.1, `@types/react` 19.3.4, `@types/react-dom` 19.3.0; peers `react` and `react-dom` `^18.2 \|\| ^19`; no runtime dependencies; `@types/node` dropped; `private: true` until release; no consumer `engines`; project `.nvmrc` 24.24.0. React Aria and consumer-testing dependencies stay deferred. E04-S05 must also test React 18.2.0 | Approved (checkpoint 8) |
 | D35 | E04-S02 narrow CI skeleton approved in principle subject to ADR 0004 acceptance (E04-S01 first); lint execution removed from E04-S02 and scheduled as E04-S09; no lint dependencies selected | Approved in principle |
 | D36 | ADR 0004 accepted. Action pins approved: `actions/checkout` v7.0.1 and `actions/setup-node` v7.2.0 by full commit SHA; `package-manager-cache: false` explicit; `.nvmrc` stays the primary Node source; the Node 22.14.0 download is acceptable | Approved |
+| D37 | E01-S08 split: E01-S08a (size count, root lockfile and pure-rename handling, binary rejection, exception-record validation from the PR head by exact PR number, pull_request-only `size-check` job) now; E01-S08b (generated-file manifest, regeneration check) deferred and non-blocking. Exception-record validation is not owner-approval verification | Approved |
 
 ## 1. Vision
 A React + TypeScript UI library and design system where curated cinematic themes are first-class: `<CinemaProvider theme="...">` re-identifies a whole application without changing component code. Distributed eventually as open source on npm.
@@ -177,10 +178,11 @@ A story is Done only when its acceptance criteria and evidence are satisfied and
 | E01-S05 Repository init | **Done** | Evidence: local identity verified; remote verified (E01-S09); initial commit `a6294b1` (30 files, 2,771 added, 0 deleted, one-time exception D23). Pushed by the owner to `danny1105/chromaframe` (public, default branch `main`, 2026-12-23); commits `a6294b1`, `64257dc`. |
 | E01-S09 Remote naming | **Done** | Evidence (owner-run): `git ls-remote` over the personal SSH alias succeeded with empty output (repo exists, no refs); `gh auth status` active account `danny1105`; `gh repo view` → `danny1105/chromaframe`, PUBLIC; `origin` set to the lowercase URL via the personal host alias. Nothing pushed. Note: repo is public, so commit contents are publicly visible once pushed. |
 | E01-S06 | **Done** | Accepted by the owner. `CONTRIBUTING.md` derived from governance v3 without new rules; commit `33e9df7` pushed to `danny1105/chromaframe`; the pre-push identity hook passed on the live push. |
-| E01-S08 | Open / not started | |
+| E01-S08a | Drafted, awaiting owner acceptance | `scripts/check-size.mjs`, tests and the `size-check` job. GitHub-hosted behavior is pending the first pull request. |
+| E01-S08b | Deferred (non-blocking) | Generated-file manifest and regeneration check; generated files count in full until then. |
 | E01-S13 | Scheduled (non-blocking) | Governance hardening follow-up to E01-S06b; not started. |
 | E04-S01 | **Done** | ADR 0004 accepted by the owner (D36); pushed in `0ba3bc4`. |
-| E04-S02 | Drafted, awaiting owner acceptance | `.github/workflows/ci.yml` per ADR 0004. Local validation only; GitHub-hosted execution is pending the first real run. |
+| E04-S02 | **Done** | Accepted by the owner. `.github/workflows/ci.yml` per ADR 0004, commit `8737853`; first GitHub-hosted run 51410498151 succeeded (both jobs). |
 | E04-S09 | Scheduled (non-blocking) | Linting proposal; no tooling selected or installed. |
 | E01-S10 | Committed and pushed (`6a2b3b5`) | Awaiting owner acceptance of the ADRs. Originally proposed as the build-tool evaluation story; its ADR content is the ADR 0001 amendment. |
 | E01-S10b | Committed locally (`e037142`) | Sanitized evidence in `docs/research/feasibility/`; awaiting owner acceptance. |

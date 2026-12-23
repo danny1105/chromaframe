@@ -13,7 +13,7 @@ ChromaFrame is in early production setup under owner-controlled governance. This
 - Repository scripts are dependency-free and also run on Node 22.14 or later.
 - Install with `npm ci`. Dependencies are pinned exactly and the lockfile is committed.
 - Useful scripts: `npm run typecheck`, `npm run build`, `npm run test:scripts`.
-- CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs typecheck, build and the script tests on pull requests and pushes to `main`. It does not yet check change size (E01-S08) or lint (E04-S09), so run those checks yourself and report the results in the PR description.
+- CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs typecheck, build and the script tests on pull requests and pushes to `main`. A `size-check` job applies the changed-line count to pull requests (E01-S08a); generated files count in full until the manifest check (E01-S08b). Lint (E04-S09) is not checked yet.
 
 ## 2. Story-driven workflow
 
@@ -52,7 +52,7 @@ git diff --numstat -M $(git merge-base origin/main HEAD) HEAD
 - The closed exclusion list is: `package-lock.json`; pure renames at 100% similarity; and reproducibly generated files, only if listed in an owner-approved generated-file manifest with a documented regeneration command that CI verifies. Until that manifest exists, generated files count in full.
 - Nothing else is excluded, and feature size is never a reason for an exception.
 - Exceptions need the owner's written approval before merge and are recorded in [`docs/governance/exceptions.md`](docs/governance/exceptions.md). No record means no exception.
-- Paste the `--numstat` output and total in the PR description, and state the counted number in the squash commit message. If a story does not fit, split it or ask the owner to re-scope it.
+- The `size-check` job prints the counted lines and total in its job summary. It validates only that an exception record for the exact PR number exists; it does not verify that the owner approved it, so the owner's review remains responsible for that. Paste the `--numstat` output and total in the PR description, and state the counted number in the squash commit message. If a story does not fit, split it or ask the owner to re-scope it.
 - Do not change size-check configuration, the manifest, the exception log or approval labels to pass a check. Those change only in a dedicated, owner-approved PR that counts in full.
 
 ## 6. Tests and documentation

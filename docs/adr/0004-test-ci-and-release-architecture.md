@@ -37,7 +37,7 @@ One workflow file, `.github/workflows/ci.yml`. It runs checks only: no publicati
 | Dependency cache | None in this story: `package-manager-cache: false` is set explicitly on every `setup-node` step, because that action v7 auto-caches npm when `package.json` declares npm as the package manager. Add a cache only when measured install time justifies it (DEFERRED) |
 
 **Job `check`** (primary):
-1. Set up Node from `.nvmrc` (`node-version-file`), with no separate npm upgrade. A bare version in `.nvmrc` is UNKNOWN until the first run; an explicit `node-version` is added only if the run shows it is needed.
+1. Set up Node from `.nvmrc` (`node-version-file`), with no separate npm upgrade. The first run (51410498151) accepted a bare version in `.nvmrc`, so no explicit `node-version` is needed.
 2. `npm ci --ignore-scripts`. The lockfile is authoritative; `npm ci` fails if it and `package.json` disagree. CI never runs `npm install`, and a dependency with an install script needs review before it is allowed to run.
 3. `npm run typecheck`.
 4. `npm run build`.
@@ -47,7 +47,7 @@ One workflow file, `.github/workflows/ci.yml`. It runs checks only: no publicati
 
 Job names `check` and `scripts-node22` are stable identifiers, so that required status checks do not break (section 7).
 
-**Known risks.** The identity-guard tests were written and run on macOS. They use a hermetic `PATH` and fake `ssh` and `git` transports, which should work on Linux, but the first CI run is the validation (UNKNOWN until then). A failure there is a CI portability fix, not a reason to weaken the tests.
+**Known risks (resolved).** The identity-guard tests were written on macOS with a hermetic `PATH` and fake transports. The first CI run (51410498151, commit `8737853`) passed both jobs on Linux, so no portability fix was needed.
 
 **Explicitly not in E04-S02:** lint (section 5), the PR size check (E01-S08), the component harness (E04-S03), bundle budgets (E04-S04), consumer fixtures (E04-S05), browser tests, visual regression, release workflow.
 
