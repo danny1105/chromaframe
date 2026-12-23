@@ -1,6 +1,6 @@
 # ADR 0001: Repository layout, build tooling, React and browser compatibility (E01-S01)
 
-**Status: ACCEPTED for architectural directions only (owner, checkpoint 4).** Accepted: the directions under "Approved directions", the single-package layout and revisit triggers, the React `^18.2 || ^19` target with the evidence threshold for change, the Baseline policy backed by the explicit compatibility matrix, and the evaluation method for build tools. **Not decided by this ADR:** build tool, headless library, token source format, documentation tooling and package export structure; each requires its own completed evaluation and approval (build tool: `docs/spikes/BUILD-TOOL-EVALUATION-PLAN.md`; headless: ADR 0002 via E01-S02).
+**Status: ACCEPTED for architectural directions (owner, checkpoint 4). Amended by E01-S10 to record the build-tool selection (B3, approved by the owner at checkpoint 6); amendment awaiting owner acceptance of the merged documentation.** Still not decided by this ADR: token source format (ADR 0003, E02-S01), documentation tooling (E06-S01). Headless library: ADR 0002. Evidence labels: MEASURED (run in the isolated spike), DOCUMENTED, JUDGMENT, UNKNOWN; older sections keep VERIFIED/INFERRED/PROPOSED.
 
 Evidence labels: VERIFIED (primary source fetched; see `docs/research/reports/V1-*.md`, `V2-*.md`; generalized consumer findings in `epic.md` section 16) / INFERRED / PROPOSED / UNKNOWN.
 
@@ -49,12 +49,33 @@ Triggers to revisit single-package (PROPOSED thresholds): a second published pac
 
 **Fallbacks:** hex/sRGB fallback tokens only where a needed feature is not yet widely available; prefer not using the feature.
 
-## 4. Build tooling (OPEN; evidence-based evaluation required)
-Options and verified facts (V1): Vite 8.4.5 library mode (Rolldown-based; engines Node ^20.19 or >=22.12); tsdown 0.23.11 (pre-1.0; CSS support described as experimental via optional `@tsdown/css`); Rollup 5.2.1 (**engines Node >=22.22.0 and npm >=10.9.3**; local environment is Node 22.14.0 / npm 10.9.2, so this alone requires a Node upgrade); plain `tsc` emit plus a minimal CSS step (not yet evaluated). tsdown is **not pre-selected**; maturity and CSS handling are scored against the alternatives.
-**Criteria (fixed now):** per-module ESM output with `'use client'` preserved; CSS output control (a single `styles.css`, per-theme CSS files, `@layer` order) with zero JS style injection; d.ts generation and correctness (publint and arethetypeswrong pass); no surprising transforms; build time; maturity and maintenance signals; dependency count; config size; reproducibility. **Scoring:** 0-3 per criterion with evidence; weights fixed in `docs/spikes/BUILD-TOOL-EVALUATION-PLAN.md` before running and not changed afterward without documented justification. Execution plan and commands are in that file; execution awaits the owner's approval.
+## 4. Build tooling: DECIDED, B3 (`tsc` + small deterministic CSS script)
+**Decision (owner, checkpoint 6).** Emit per-module ESM and declarations with the TypeScript compiler (TypeScript 7.1.2 evaluated) and process CSS with a small dependency-free script (copies token and theme files; concatenates component CSS with a single `@layer` order statement). No bundler. The script must not grow into a custom bundler; extra CSS tooling is added only for demonstrated requirements.
 
-## 5. Other undecided items (not selected by this ADR)
-Token source format (TS vs DTCG JSON with Style Dictionary 5.8.1; Style Dictionary needs Node >=22); headless dependency (E01-S02); docs tooling (E06-S01; Storybook 11.1.0 supports React 18/19 and Vite up to 8 by peer range, VERIFIED); package `exports` structure (shape depends on the build tool; PROPOSED entries: root, `./styles.css`, `./tokens.css`, `./themes/*.css`, `./package.json`; `sideEffects` limited to CSS).
+**Requirements the build must keep:** ESM output; `'use client'` preserved; correct declarations; independent CSS and token consumption; cascade-layer order preserved; React and React DOM not bundled (peer, external); correct `exports` and tree-shaking; packed-package consumer tests (Vite and Next.js) retained.
+
+**Method (MEASURED, isolated spike, Node 24.24.0, fixed weights from `docs/spikes/BUILD-TOOL-EVALUATION-PLAN.md`):** one shared 3-component fixture (two `'use client'` components, one server-safe), per-component CSS in `@layer`, tokens and two themes; each candidate built twice clean (hash compare) and five times (median), then `publint`, `attw --pack`, a style-injection grep, a packed tarball built in a Vite 8.4.5 and a Next 16.5.3 consumer (a server page using client components, so a stripped directive fails).
+
+| Candidate | Score /100 | Result |
+|---|---|---|
+| **B3 `tsc` 7.1.2 + CSS script** | **88.3** | All gates pass; median build 227 ms; 11 installed packages; 16 config lines |
+| B2 tsdown 0.23.11 + CSS script | 76.7 | Gates pass; 0.x tool; 306 ms; 36 packages |
+| B1 Vite 8.4.5 library mode | 75.0 | Gates pass; emitted `.d.ts` kept CSS imports that `attw` cannot resolve (a consequence of importing CSS in source); 369 ms |
+| B2css tsdown + `@tsdown/css` | 68.3 | Gates pass; Lightning CSS rewrote `@layer a, b;` to `@layer a;` (order statement lost); CSS support labelled experimental |
+| B4 Rollup 5.2.1 + `@rollup/plugin-typescript` 12.4.0 | 16.7 | **Hard gate failed**: plugin cannot load under TypeScript 7.1.2 |
+
+**Measured for all passing candidates:** `'use client'` first line preserved; no style injection; `publint` clean; identical hashes across clean builds; both consumers build. `attw` reports only two items identical for every candidate: ESM-only (CJS `require` needs dynamic import, by design) and CSS export subpaths unresolved (attw understands only JS/type entries).
+
+**Source conventions B3 requires (MEASURED):** `.js` extensions on relative imports (extensionless imports failed `attw` node16 resolution); explicit `rootDir` (TS5011 under TypeScript 7.1.2); CSS is not imported from component source (it is a separate file set).
+
+**Limitations (read with the scores).** The fixture needs no CSS lowering, nesting, minification or `@import` inlining, no aliases, no bundled dependencies, no source maps; B3 leads partly because it needs nothing a bundler provides (JUDGMENT). Maturity scores are judgment. Tested only with a React 19 consumer; React 18 consumer and declaration compatibility are not yet measured (E04-S05 and E01-S11 packed-consumer tests must cover both). UNKNOWN: webpack-based Next, Windows, other Node versions, B4 under an older TypeScript. `npm run <script>` exited 255 with no output inside the sandbox for every candidate (cause not investigated); tool binaries were invoked directly.
+
+**Evidence files.** A sanitized summary of the build-tool evaluation will be introduced by E01-S10b as `docs/research/feasibility/build-tool-evaluation.md` (**not yet present in this repository**; until it is merged the figures above are recorded here without the supporting file).
+
+**Revalidation.** E01-S12 revalidates the pipeline after representative production components exist (CSS processing needs, declarations, tree-shaking, build time). E10-S06 repeats package validation before release.
+
+## 5. Other items
+Decided: headless foundation (ADR 0002); package `exports` entries: root, `./styles.css`, `./tokens.css`, `./themes/*.css`, `./package.json`; `sideEffects` limited to CSS (validated by the spike consumers; finalized in E01-S11). Not decided here: token source format (ADR 0003, E02-S01; Style Dictionary 5.8.1 needs Node >=22, VERIFIED) and documentation tooling (E06-S01; Storybook 11.1.0 supports React 18/19 and Vite up to 8 by peer range, VERIFIED).
 
 ## Runtime classes (Node.js) and `.nvmrc`
 | Class | What it covers | Requirement (VERIFIED engines from the registry) |
@@ -62,8 +83,8 @@ Token source format (TS vs DTCG JSON with Style Dictionary 5.8.1; Style Dictiona
 | Development runtime | running tests, Storybook, local scripts | `jsdom` 31.3.0 needs Node ^22.22.2, ^24.15.0 or >=26; `vitest` 5.1.2 needs ^22.12, ^24 or >=26; `@playwright/test` 1.66.1 needs >=20; `typescript` 7.1.2 needs >=16.20 |
 | Build-time runtime | the chosen build tool and checks | `vite` 8.4.5 needs ^20.19 or >=22.12; `tsdown` 0.23.11 and `@tsdown/css` need ^22.18, ^24.11 or >=26; `rollup` 5.2.1 needs >=22.22.0 and npm >=10.9.3; `publint` >=18; `@arethetypeswrong/cli` >=20 |
 | Consumer runtime | applications installing the published package | **No Node version is imposed by development tooling.** Consumers need only a bundler/runtime that handles ESM packages and a React 18.2+ or 19. The published `package.json` will not set a Node `engines` field tied to dev tooling (PROPOSED; revisit if a runtime script is ever shipped). |
-All development and build engines above are satisfied by Node >=24.15.0, so Node 24 is the isolated feasibility environment (approved for that use). **Proposed project `.nvmrc`: `24`** (nvm resolves to the latest 24.x; CI must assert >=24.15.0). It is a proposal only; no `.nvmrc` has been created, and the exact installed version is recorded after the owner runs `nvm install 24`.
+All development and build engines above are satisfied by Node >=24.15.0, so Node 24 is the isolated feasibility environment (approved for that use). **Project `.nvmrc`: `24.24.0` (owner-approved at checkpoint 6; created in E01-S11).** It is a development and build-time requirement only; consumers are not required to use it. The global default Node is unchanged.
 
 ## Remaining approval requirements
 1. Browser test matrix (section 3) and its stated limitation: accepted as the policy; a hosted-browser service is not approved.
-2. Build tool, headless library, token format, docs tooling, package exports: each via its own evaluation (not approved here).
+2. Token source format and documentation tooling: each via its own ADR/story (not decided here).

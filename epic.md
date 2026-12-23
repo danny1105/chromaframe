@@ -12,7 +12,7 @@
 | D5 | Governance directions: planning-first, stable IDs, architecture-design stories, architecture approval before dependent work, 400-changed-line hard cap, small PRs, owner approval and merge, squash-merge, identity enforcement, dependency approval, explicit release approval, tests + docs in DoD | Superseded by D15/D22 (governance v3 approved) |
 | D6 | React 18+19 is the preferred initial target, to be validated in architecture work; Baseline Widely Available is the proposed browser policy (matrix to be defined) | Approved as preference |
 | D7 | Principles: React, strict TypeScript, plain CSS + custom properties, zero runtime style injection goal, theme-independent components, semantic tokens, single package, independently consumable tokens, accessible primitives where appropriate, composition-oriented APIs | Approved |
-| D8 | Build tool, headless dependency, docs tooling, package exports: **not decided**; tsdown not pre-selected | Open |
+| D8 | Build tool, headless dependency, docs tooling, package exports: not decided; tsdown not pre-selected | Superseded in part by D29, D30 (build tool, headless); docs tooling and token format remain open |
 | D9 | E01-S02 (Base UI vs React Aria spike) approved in principle, subject to E01-S01 and prerequisites; weights fixed before running | Approved in principle |
 | D10 | Six theme inspirations retained; mode directions: Rush dark, Midsommar light, Oppenheimer dark, Blade Runner 2049 dark, Grand Budapest light, Dune light+dark; not final palettes | Approved as starting directions |
 | D11 | Read-only research on the owner's existing applications approved for internal product research only; detailed notes stay private, only generalized conclusions are public (section 16, `docs/PUBLIC-PRIVATE-BOUNDARY.md`) | Approved; executed |
@@ -33,6 +33,11 @@
 | D26 | Build-tool evaluation plan and headless spike execution plan approved, subject to dependency verification, installation permissions and the prerequisites listed in them. Weights unchanged | Approved with prerequisites |
 | D27 | Stories E01-S04, E01-S07, E07-S02 approved for closure when their acceptance criteria are satisfied | Closed with evidence (section 15a) |
 | D28 | No attribution trailer in commit messages or PR descriptions (owner decision) | Approved |
+| D29 | Build tool: **B3** (TypeScript compiler + small deterministic CSS script; no bundler; script must not grow into a bundler). Measured results, rejected alternatives and limits recorded in the ADR 0001 amendment; revalidate after representative components exist (E01-S12) | Approved (checkpoint 6); documentation awaiting acceptance |
+| D30 | Headless foundation: **React Aria Components**; Base UI is the evaluated alternative only; no runtime-swappable abstraction; ChromaFrame owns its public APIs (ADR 0002). Accessibility advantage rests on automated tests, not a compliance claim; the Base UI WebKit axe finding stays unresolved and is not a confirmed defect | Approved (checkpoint 6); documentation awaiting acceptance |
+| D31 | `UNSAFE_PortalProvider` stays behind one internal module, is never public API, and carries no stability claim. Introduce React Aria dependencies in the first implementation story that needs them (possibly E02-S04); require dependency-tree inspection, compatible exact pins, duplicate-instance detection and behavioural context/layer regression tests | Approved (checkpoint 6) |
+| D32 | Root-level themed overlay layers approved as the overlay architecture; contracts (scope identity, layer ownership, registration and cleanup, nested inheritance, override precedence, stacking, SSR, StrictMode, multiple roots, unmount while open, supported properties) are defined in ADR 0003 or a separate ADR; token architecture stays ADR 0003's primary responsibility; arbitrary inherited CSS is not assumed to reach layers | Approved (checkpoint 6); design not started |
+| D33 | Bundle budgets are set from measurements before the first public release (E04-S04); project `.nvmrc` pinned to Node 24.24.0 (development and build only; created in E01-S11); first vertical slice: Button, Typography, Input, Dialog, Select, Tooltip with Pitlane and Meadowlight (names and values subject to visual approval) | Approved (checkpoint 6) |
 
 ## 1. Vision
 A React + TypeScript UI library and design system where curated cinematic themes are first-class: `<CinemaProvider theme="...">` re-identifies a whole application without changing component code. Distributed eventually as open source on npm.
@@ -59,7 +64,7 @@ Application coverage evidence: `APP-COVERAGE-MATRIX.md` (INFERRED; partly valida
 
 ## 7. Architecture status
 Provisionally accepted by owner (not a complete architecture): React + TypeScript; CSS custom properties; semantic tokens; zero runtime style injection as a goal; theme-independent components; single package initially; reuse of proven accessible primitives where justified; a11y + contrast validation; strong capability contracts.
-Open: Base UI vs React Aria Components (spike E01-S02; evidence so far: Base UI lacks date components and has thin i18n; RAC is heavier but complete for dates/i18n; both MIT/Apache, both ~monthly releases, both VERIFIED); build tooling (tsdown 0.23 is pre-1.0 with experimental CSS vs Vite library mode); docs tooling; React versions (18+19 vs 19-only); browser policy (Baseline widely available proposed); dependency set; package exports; token generation approach.
+Decided at checkpoint 6: build tool B3 (D29), React Aria Components (D30), root-level overlay layers (D32). Open: token source format and token ADR (ADR 0003, E02-S01), documentation tooling (E06-S01), final package exports (E01-S11), browser policy details (ADR 0001), dependency set beyond the foundation.
 
 ## 8. Milestones (revised from owner's starting structure; not approved)
 | Milestone | Theme | Exit criteria |
@@ -85,6 +90,10 @@ Rule: any epic needing new architecture starts with an architecture-design story
 - E01-S08 Size-check and manifest enforcement (new, deferred until approved): CI job computing the governance count, generated-file manifest and regeneration check, exception-log check. Agents cannot edit its configuration to bypass.
 - E01-S09 Remote naming (new): verify `danny1105/chromaframe` exists and is owned by `danny1105` (owner), then owner runs `git remote set-url`; agents do not rename or create remotes.
 - E01-S07 Preserve research artifacts in `docs/research/` with evidence labels and open unknowns.
+- E01-S10 (docs only): record the feasibility decisions: ADR 0001 amendment (build tool B3) and ADR 0002 (headless foundation); decision-log, story-status and risk-assignment updates in this file. AC: ADRs contain the matrices, measured results, rejected alternatives, limitations and assigned unknowns; public-private scan clean; <= 400 changed lines. Status: drafted, awaiting owner review.
+- E01-S10b (docs only): sanitized feasibility evidence summaries under `docs/research/` (no spike directories, `node_modules`, build outputs, raw logs or local paths). Starts after E01-S10 is accepted.
+- E01-S11 Production package skeleton: `package.json` (exports map, `sideEffects` limited to CSS, peers `react`/`react-dom`), `tsconfig.json`, the CSS script, `.nvmrc` (24.24.0), placeholder entry. Dependencies need explicit owner approval; packed-package consumer tests for React 18 and 19 (runtime and declarations) follow in E04-S05.
+- E01-S12 Production-scale build revalidation after the first vertical slice (CSS processing needs, declarations, tree-shaking, build time); introduce extra CSS tooling only for demonstrated requirements.
 
 ### E02 Token and theme architecture (M1)
 - E02-S01 Architecture-design: token tiers, naming prefix, source format (TS vs DTCG/Style Dictionary), OKLCH authoring + gamut/fallback, theme scoping/nesting, portal scope inheritance, SSR/FOUC strategy, density/motion/contrast axes (ADR 0003).
@@ -114,9 +123,9 @@ Rule: any epic needing new architecture starts with an architecture-design story
 - E06-S01 Architecture-design: docs tooling (Storybook 11 vs alternatives; docs site later) (ADR 0006). S02 Storybook theme toolbar + gallery. S03 component page template (contract, a11y, keyboard, limitations). S04 token docs generated from source.
 
 ### E07 Application completeness, Tier 2 (M3)
-- E07-S01 Architecture-design: app shell, overlay stack, navigation, toast region (ADR). 
+- E07-S01 Architecture-design: application-level overlay stacking, app shell, navigation, toast region (ADR). Narrowed by D32: per-theme root-level layers and their contracts are defined under E02 (ADR 0003 or a separate ADR), not here.
 - E07-S02 Validate the coverage matrix against real applications (read-only, internal research; only generalized findings are published).
-- E07-S03 App shell/sidebar/nav. S04 Menu/Context menu. S05 Popover/Drawer. S06 Select. S07 Toast. S08 Table primitives. S09 Pagination/Stepper/Breadcrumbs. S10 Accordion/Collapsible/Slider. S11 Key-value, copy button, inline edit, tag input. S12 Split-pane adapter decision + implementation. S13 KPI/Timeline/Code block display. S14 Reference compositions: developer workspace, admin panel, settings.
+- E07-S03 App shell/sidebar/nav. S04 Menu/Context menu. S05 Popover/Drawer. S06 Select (pulled forward into the first vertical slice by D33; ID unchanged). S07 Toast. S08 Table primitives. S09 Pagination/Stepper/Breadcrumbs. S10 Accordion/Collapsible/Slider. S11 Key-value, copy button, inline edit, tag input. S12 Split-pane adapter decision + implementation. S13 KPI/Timeline/Code block display. S14 Reference compositions: developer workspace, admin panel, settings.
 
 ### E07b Approved scope-adjustment stories (decision D18; each starts after its contract is approved)
 - E07-S15 Segmented presentation tokens/variant for Tabs, ToggleGroup and RadioGroup (semantics stay separate; contracts first). E07-S16 NativeSelect (native semantics preserved; tests assert no added ARIA). E07-S17 Whitespace-preserving Typography variant (reflow test at 320 CSS px). E07-S18 Filter-bar composition recipe (documentation only, no export). E07-S19 Progress contract: single, multi-segment (text alternative), Meter/Gauge with centre label (value announcement rules per `COMPONENT-MATRIX.md` A5).
@@ -150,7 +159,7 @@ E01-S02 -> E08.3, E05 primitives choice; E01-S01 -> E02-S02, E04; E02-S01 -> E02
 Headless choice lock-in; Base UI date gap; tsdown immaturity; React 18 vs 19 policy cost; chart a11y limits; theme palette fidelity vs accessibility; trademark/IP unknowns; solo-maintainer bandwidth; scope creep into charts/editors; dependency majors moving (TS 7, Vite 8, TanStack Table 9, react-day-picker 10); sandbox/network limits blocking verification.
 
 ## 14. Open decisions (owner)
-Final project name and trademark clearance; precise changed-line counting rules (governance section 3); Base UI vs React Aria (spike); React 18+19 validation outcome; supported-browser matrix; build tool; docs tool; token source format; package export structure; component tier placements and scope changes from the audit; theme palettes, final public names and mode confirmation; release stage numbers.
+Final project name and trademark clearance; precise changed-line counting rules (governance section 3); React 18+19 validation outcome (build and headless choices decided: D29, D30); supported-browser matrix; docs tool; token source format; package export structure; component tier placements and scope changes from the audit; theme palettes, final public names and mode confirmation; release stage numbers.
 
 ## 15a. Story status and closure (checkpoint 4)
 A story is Done only when its acceptance criteria and evidence are satisfied and the owner has approved closure.
@@ -159,14 +168,28 @@ A story is Done only when its acceptance criteria and evidence are satisfied and
 | E01-S04 License | **Done** | AC: owner decision recorded; LICENSE added only after approval. Evidence: decisions D14 (MIT; holder and year recorded in `LICENSE`; confirmed by the owner), `LICENSE` file content, README license line. The file is committed with the initial commit once the owner approves it. |
 | E01-S07 Preserve research | **Done** | AC: research preserved in `docs/research/` with evidence labels and open unknowns. Evidence: the 10 original reports plus proposals were checked byte-identical against staging with `cmp` (owner accepted the verification); later reports (V4, V5) were written directly in `docs/research/reports/`; labels in each report; unknowns in `docs/research/VERIFICATION-RESULTS.md`; source URLs in the reports; the private staging copy is intentionally retained (D21). |
 | E07-S02 Application research | **Done** | AC: validate the coverage matrix against real applications, read-only. Evidence: private research notes (not published); generalized findings in section 16; matrix addendum; scope adjustments approved (D18). Limitation recorded: only one examined application provides UI evidence. |
-| E01-S01 Architecture ADR | Open | ADR 0001 Accepted for directions only (D24). Build-tool and package-export selection continue via the build-tool evaluation (proposed new story E01-S10). |
-| E01-S02 Spike | Open | Plan approved (D26); in progress (partial jsdom results; browser and React 18 lanes pending installs). |
-| E01-S05 Repository init | **Done** | Evidence: local identity verified; remote verified (E01-S09); initial commit `a6294b1` (30 files, 2,771 added, 0 deleted, one-time exception D23). Not pushed; push needs separate owner approval. |
+| E01-S01 Architecture ADR | Open | ADR 0001 accepted for directions (D24); build-tool and exports amendment drafted in E01-S10, awaiting owner acceptance. Becomes Done when the owner accepts the merged amendment. |
+| E01-S02 Spike | Open | Executed (React 19 and 18; Chromium, Firefox, WebKit; SSR; bundle; isolation). Decision D30 approved; ADR 0002 drafted in E01-S10, awaiting owner acceptance. Becomes Done when the owner accepts the merged ADR. Original spike workspaces retained until the owner approves deletion. |
+| E01-S05 Repository init | **Done** | Evidence: local identity verified; remote verified (E01-S09); initial commit `a6294b1` (30 files, 2,771 added, 0 deleted, one-time exception D23). Pushed by the owner to `danny1105/chromaframe` (public, default branch `main`, 2026-12-23); commits `a6294b1`, `64257dc`. |
 | E01-S09 Remote naming | **Done** | Evidence (owner-run): `git ls-remote` over the personal SSH alias succeeded with empty output (repo exists, no refs); `gh auth status` active account `danny1105`; `gh repo view` → `danny1105/chromaframe`, PUBLIC; `origin` set to the lowercase URL via the personal host alias. Nothing pushed. Note: repo is public, so commit contents are publicly visible once pushed. |
-| E01-S06, E01-S06b, E01-S08, E01-S10 | Open / not started | E01-S10 (new): build-tool evaluation and selection ADR. |
+| E01-S06, E01-S06b, E01-S08 | Open / not started | |
+| E01-S10 | Drafted | Documentation drafted unstaged; awaiting owner review (not committed). Originally proposed as the build-tool evaluation story; its ADR content is the ADR 0001 amendment. |
+| E01-S10b, E01-S11, E01-S12 | Proposed (approved to add) | Added at checkpoint 6; E01-S11 dependencies are not yet approved for installation. |
 | E01-S03 Name decision | Open | Trademark clearance outstanding. |
 | E03 theme stories | Open | Directions approved; visual review pending. |
 | All others | Proposed | |
+
+## 15a-2. Open risks and validation assignments (checkpoint 6)
+| Risk | Assigned story |
+|---|---|
+| `UNSAFE_PortalProvider` stability; duplicate React Aria instances | E02-S04 (boundary, context and layer regression tests); re-run on each React Aria upgrade |
+| Manual screen-reader testing | E10-S04; disclose before any accessibility claim |
+| Real Windows High Contrast; WebKit forced-colors limits | E02-S05 (mappings), E10-S04, E10-S05 |
+| Hydration layout shift | E04-S06 |
+| Production-scale CSS processing | E01-S12, E10-S06 |
+| Select keyboard interaction differences | Select story (E07-S06, first slice), E10-S04 |
+| Bundle budgets | E04-S04 |
+| Trademark clearance | E01-S03, E03-S09 (gate before public release) |
 
 ## 15b. Story-size feasibility review against the 400-line cap (INFERRED)
 Likely to need splitting into several PRs: Data Table (engine adapter, sorting, filtering, selection, pagination, server mode each separate); Combobox (core, multi, async, groups); Date Range Picker; Dialog+AlertDialog (component, a11y tests, docs separately); Select; Menu; App shell; the token generator (schema, generator, golden output, contrast test separately); each theme (primitive scale, semantic mapping, tests and docs separately); Storybook setup. Rule of thumb: tests and docs count, so a component story is usually 2-3 PRs (implementation skeleton, behaviors, docs/tests). Story IDs stay stable; sub-PRs use suffixes (E05-S11.a, .b). Anything requiring one atomic larger change must be redesigned as additive steps, not exempted (governance 3.3).
