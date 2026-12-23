@@ -40,6 +40,7 @@
 | D33 | Bundle budgets are set from measurements before the first public release (E04-S04); project `.nvmrc` pinned to Node 24.24.0 (development and build only; created in E01-S11); first vertical slice: Button, Typography, Input, Dialog, Select, Tooltip with Pitlane and Meadowlight (names and values subject to visual approval) | Approved (checkpoint 6) |
 | D34 | E01-S11 approved: exact dev pins `typescript` 7.1.2, `react` 19.3.1, `react-dom` 19.3.1, `@types/react` 19.3.4, `@types/react-dom` 19.3.0; peers `react` and `react-dom` `^18.2 \|\| ^19`; no runtime dependencies; `@types/node` dropped; `private: true` until release; no consumer `engines`; project `.nvmrc` 24.24.0. React Aria and consumer-testing dependencies stay deferred. E04-S05 must also test React 18.2.0 | Approved (checkpoint 8) |
 | D35 | E04-S02 narrow CI skeleton approved in principle subject to ADR 0004 acceptance (E04-S01 first); lint execution removed from E04-S02 and scheduled as E04-S09; no lint dependencies selected | Approved in principle |
+| D36 | ADR 0004 accepted. Action pins approved: `actions/checkout` v7.0.1 and `actions/setup-node` v7.2.0 by full commit SHA; `package-manager-cache: false` explicit; `.nvmrc` stays the primary Node source; the Node 22.14.0 download is acceptable | Approved |
 
 ## 1. Vision
 A React + TypeScript UI library and design system where curated cinematic themes are first-class: `<CinemaProvider theme="...">` re-identifies a whole application without changing component code. Distributed eventually as open source on npm.
@@ -178,8 +179,8 @@ A story is Done only when its acceptance criteria and evidence are satisfied and
 | E01-S06 | **Done** | Accepted by the owner. `CONTRIBUTING.md` derived from governance v3 without new rules; commit `33e9df7` pushed to `danny1105/chromaframe`; the pre-push identity hook passed on the live push. |
 | E01-S08 | Open / not started | |
 | E01-S13 | Scheduled (non-blocking) | Governance hardening follow-up to E01-S06b; not started. |
-| E04-S01 | Drafted (ADR 0004) | Awaiting owner acceptance; E04-S02 starts only after acceptance. |
-| E04-S02 | Approved in principle, blocked | Narrow CI skeleton (lint removed); gated on ADR 0004 acceptance and owner-supplied action SHAs. |
+| E04-S01 | **Done** | ADR 0004 accepted by the owner (D36); pushed in `0ba3bc4`. |
+| E04-S02 | Drafted, awaiting owner acceptance | `.github/workflows/ci.yml` per ADR 0004. Local validation only; GitHub-hosted execution is pending the first real run. |
 | E04-S09 | Scheduled (non-blocking) | Linting proposal; no tooling selected or installed. |
 | E01-S10 | Committed and pushed (`6a2b3b5`) | Awaiting owner acceptance of the ADRs. Originally proposed as the build-tool evaluation story; its ADR content is the ADR 0001 amendment. |
 | E01-S10b | Committed locally (`e037142`) | Sanitized evidence in `docs/research/feasibility/`; awaiting owner acceptance. |

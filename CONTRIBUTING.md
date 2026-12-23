@@ -13,7 +13,7 @@ ChromaFrame is in early production setup under owner-controlled governance. This
 - Repository scripts are dependency-free and also run on Node 22.14 or later.
 - Install with `npm ci`. Dependencies are pinned exactly and the lockfile is committed.
 - Useful scripts: `npm run typecheck`, `npm run build`, `npm run test:scripts`.
-- CI does not exist yet (planned stories E04-S02 and E01-S08). Until then, run these checks locally and report the results in the PR description.
+- CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs typecheck, build and the script tests on pull requests and pushes to `main`. It does not yet check change size (E01-S08) or lint (E04-S09), so run those checks yourself and report the results in the PR description.
 
 ## 2. Story-driven workflow
 

@@ -1,6 +1,6 @@
 # ADR 0004: Test, CI and release architecture (E04-S01)
 
-**Status: DRAFT, awaiting owner acceptance.** Implementation stories that depend on this ADR (starting with E04-S02) begin only after the owner marks it `Accepted`. Scope is deliberately proportional: it fixes the contracts for the first CI skeleton and states what later stories must still decide. It adds no release policy, coverage threshold or bundle budget.
+**Status: ACCEPTED by the owner.** Implementation stories that depend on this ADR (starting with E04-S02) begin only after the owner marks it `Accepted`. Scope is deliberately proportional: it fixes the contracts for the first CI skeleton and states what later stories must still decide. It adds no release policy, coverage threshold or bundle budget.
 
 Evidence labels: APPROVED (owner decision recorded elsewhere, source cited), PROPOSED (a contract this ADR asks the owner to accept), DEFERRED (decided later by the named story), MEASURED, DOCUMENTED, JUDGMENT, UNKNOWN. Statements about GitHub Actions behavior below are JUDGMENT until the first workflow runs; they were not re-fetched from vendor documentation for this draft.
 
@@ -34,10 +34,10 @@ One workflow file, `.github/workflows/ci.yml`. It runs checks only: no publicati
 | Action pinning | Every external action is referenced by its full 40-character commit SHA with the release version in a trailing comment. Only `actions/checkout` and `actions/setup-node` are used. Another action needs owner approval like a dependency. Pins are updated by reviewed PRs. The SHA is verified to belong to the stated release before the PR is opened |
 | Concurrency | `group: ${{ github.workflow }}-${{ github.ref }}` with `cancel-in-progress: true`. Consequence: a newer push to `main` cancels the run of an older one, so an intermediate commit can have no completed result |
 | Timeout | `timeout-minutes: 10` on every job |
-| Dependency cache | None in this story. Add it only when measured install time justifies it (DEFERRED) |
+| Dependency cache | None in this story: `package-manager-cache: false` is set explicitly on every `setup-node` step, because that action v7 auto-caches npm when `package.json` declares npm as the package manager. Add a cache only when measured install time justifies it (DEFERRED) |
 
 **Job `check`** (primary):
-1. Set up Node from `.nvmrc` (`node-version-file`), with no separate npm upgrade.
+1. Set up Node from `.nvmrc` (`node-version-file`), with no separate npm upgrade. A bare version in `.nvmrc` is UNKNOWN until the first run; an explicit `node-version` is added only if the run shows it is needed.
 2. `npm ci --ignore-scripts`. The lockfile is authoritative; `npm ci` fails if it and `package.json` disagree. CI never runs `npm install`, and a dependency with an install script needs review before it is allowed to run.
 3. `npm run typecheck`.
 4. `npm run build`.
