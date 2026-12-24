@@ -1,11 +1,11 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Playground } from '../demo/playground.js';
 import { sections } from '../demo/sections.js';
 
 const layer = () => document.querySelector<HTMLElement>('[data-cin-layer]')!;
-afterEach(() => { location.hash = ''; });
+afterEach(() => { location.hash = ''; vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('playground shell', () => {
   it('renders the first section and the theme and mode controls', () => {
@@ -46,6 +46,59 @@ describe('playground shell', () => {
     render(<Playground />);
     expect(screen.getByRole('heading', { level: 2, name: 'Nested scopes and modes' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Nested scopes and modes' }).getAttribute('aria-current')).toBe('page');
+  });
+
+  it('follows hash changes after mount, including back and forward', async () => {
+    render(<Playground />);
+    const current = () => screen.getByRole('link', { current: 'page' }).textContent;
+    expect([screen.getByRole('heading', { level: 2 }).textContent, current()]).toEqual(['Theme and tokens', 'Theme and tokens']);
+    await act(async () => { location.hash = '#scopes'; window.dispatchEvent(new HashChangeEvent('hashchange')); });
+    expect([screen.getByRole('heading', { level: 2 }).textContent, current()]).toEqual(['Nested scopes and modes', 'Nested scopes and modes']);
+    await act(async () => { location.hash = '#tokens'; window.dispatchEvent(new HashChangeEvent('hashchange')); }); // what back/forward do
+    expect([screen.getByRole('heading', { level: 2 }).textContent, current()]).toEqual(['Theme and tokens', 'Theme and tokens']);
+    await act(async () => { location.hash = '#nope'; window.dispatchEvent(new HashChangeEvent('hashchange')); }); // unknown id falls back
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Theme and tokens');
+  });
+
+  describe('computed token readouts in system mode', () => {
+    // jsdom has no matchMedia and does not evaluate prefers-color-scheme, so both are stubbed: the page "is dark" when `dark` is set.
+    function stubScheme() {
+      const state = { dark: false, listeners: new Set<() => void>() };
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        media: query,
+        get matches() { return state.dark; },
+        addEventListener: (_: string, fn: () => void) => state.listeners.add(fn),
+        removeEventListener: (_: string, fn: () => void) => state.listeners.delete(fn),
+      }));
+      vi.spyOn(window, 'getComputedStyle').mockImplementation(() => ({ getPropertyValue: (name: string) => (name === '--cin-color-surface-page' ? (state.dark ? 'dark-page' : 'light-page') : '') }) as unknown as CSSStyleDeclaration);
+      return { flip: () => act(async () => { state.dark = !state.dark; state.listeners.forEach((fn) => fn()); }), state };
+    }
+    const readout = () => screen.getByTestId('swatches').querySelector('li small')!.textContent;
+
+    it('refreshes when the OS colour scheme changes, and unsubscribes on unmount', async () => {
+      const user = userEvent.setup();
+      const { flip, state } = stubScheme();
+      const { unmount } = render(<Playground />);
+      await user.click(screen.getByRole('button', { name: 'system' }));
+      expect(readout()).toBe('light-page');
+      await flip();
+      expect(readout()).toBe('dark-page');
+      await flip();
+      expect(readout()).toBe('light-page');
+      unmount();
+      expect(state.listeners.size).toBe(0);
+    });
+
+    it('does not listen to the OS while an explicit mode is selected', async () => {
+      const user = userEvent.setup();
+      const { state } = stubScheme();
+      render(<Playground />);
+      expect(state.listeners.size).toBe(0);
+      await user.click(screen.getByRole('button', { name: 'system' }));
+      expect(state.listeners.size).toBe(1);
+      await user.click(screen.getByRole('button', { name: 'dark' }));
+      expect(state.listeners.size).toBe(0);
+    });
   });
 
   it('section ids are unique and never collide with the lab hash', () => {

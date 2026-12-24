@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { CinemaProvider, useCinema, type Mode } from '../src/index.js';
 import { playgroundThemes } from './themes.js';
 
@@ -19,10 +19,20 @@ function Tokens() {
   const { theme, mode } = useCinema();
   const ref = useRef<HTMLUListElement>(null);
   const [values, setValues] = useState<Record<string, string>>({});
+  // In "system" mode the provider leaves the choice to CSS, so the mode value never changes when the OS scheme does. Re-read the
+  // computed values on that change. Playground only: the provider's CSS-based system mode is untouched.
+  const [scheme, setScheme] = useState(0);
+  useEffect(() => {
+    if (mode !== 'system' || typeof matchMedia !== 'function') return;
+    const query = matchMedia('(prefers-color-scheme: dark)');
+    const onChange = () => setScheme((n) => n + 1);
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, [mode]);
   useLayoutEffect(() => {
     const style = getComputedStyle(ref.current!);
     setValues(Object.fromEntries(swatches.map((name) => [name, style.getPropertyValue(`--cin-${name}`).trim()])));
-  }, [theme, mode]);
+  }, [theme, mode, scheme]);
   return (
     <ul ref={ref} className="pg-swatches" data-testid="swatches">
       {swatches.map((name) => (
