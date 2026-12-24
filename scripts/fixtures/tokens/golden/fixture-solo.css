@@ -1,0 +1,16 @@
+@layer cin.tokens {
+  [data-cin-theme="fixture-solo"] {
+    --cin-palette-chalk: oklch(0.95 0.01 30);
+    --cin-palette-coal: oklch(0.15 0.02 30);
+    --cin-palette-glow: oklch(0.7 0.12 30 / 0.5);
+  }
+  [data-cin-theme="fixture-solo"][data-cin-mode="dark"] {
+    color-scheme: dark;
+    --cin-color-surface-page: var(--cin-palette-coal);
+    --cin-color-text-primary: var(--cin-palette-chalk);
+    --cin-color-action-primary-bg: var(--cin-palette-glow);
+    --cin-color-focus-ring: var(--cin-palette-chalk);
+    --cin-radius-control: 0;
+    --cin-font-family-body: system-ui, sans-serif;
+  }
+}
