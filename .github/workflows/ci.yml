@@ -29,6 +29,7 @@ jobs:
       - run: npm run build
       - run: npm run test:scripts
       - run: npm run test:components
+      - run: node scripts/check-react-aria-dedupe.mjs
 
   scripts-node22:
     runs-on: ubuntu-24.04

@@ -1,10 +1,11 @@
 import { StrictMode, useState } from 'react';
+import { Button, Dialog, DialogTrigger, Modal, ModalOverlay, Popover } from 'react-aria-components';
 import { createRoot, type Root } from 'react-dom/client';
 import { CinemaProvider, type ThemeManifest } from '../src/index.js';
 import { LayerPortal } from '../src/runtime/LayerPortal.js';
 
 // TEMPORARY layer lab for browser verification (ADR 0005 section 7). Plain overlays, no React Aria yet. Open with #lab,
-// #lab-strict (StrictMode) or #lab-roots (a second React root).
+// #lab-strict (StrictMode), #lab-roots (a second React root) or #lab-rac (React Aria Modal and Popover through the provider layers).
 const warm: ThemeManifest = { id: 'demo-warm', modes: ['light', 'dark'], defaultMode: 'light' };
 const cool: ThemeManifest = { id: 'demo-cool', modes: ['dark'], defaultMode: 'dark' };
 
@@ -43,8 +44,39 @@ function Lab() {
   );
 }
 
+// Open state is controlled and ignores light dismiss, so the check can force overlays open in any order.
+const racPopover = (id: string, open: string[]) => (
+  <DialogTrigger isOpen={open.includes(id)} onOpenChange={() => {}}>
+    <Button>{`anchor ${id}`}</Button>
+    <Popover><Dialog aria-label={id}><div data-testid={id} style={{ padding: 12, background: 'var(--cin-color-surface-overlay)', color: 'var(--cin-color-text-primary)' }}>{id}</div></Dialog></Popover>
+  </DialogTrigger>
+);
+
+function RacLab() {
+  const [open, setOpen] = useState<string[]>([]);
+  const toggle = (id: string) => setOpen((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id]));
+  (window as unknown as { racToggle: typeof toggle }).racToggle = toggle; // React Aria makes outside content inert while an overlay is open
+  return (
+    <>
+      <div>{['modalA', 'popoverA', 'popoverB'].map((id) => <button key={id} type="button" onClick={() => toggle(id)}>{`force ${id}`}</button>)}</div>
+      <div data-testid="hostile" style={{ transform: 'translate(40px, 40px)', overflow: 'hidden', width: 360, height: 160, position: 'relative' }}>
+        <CinemaProvider theme={warm}>
+          <DialogTrigger isOpen={open.includes('modalA')} onOpenChange={() => {}}>
+            <Button>anchor modalA</Button>
+            <ModalOverlay style={{ background: 'rgba(0, 0, 0, 0.4)', position: 'fixed', inset: 0 }}>
+              <Modal><Dialog aria-label="modalA"><div data-testid="modalA" style={{ padding: 24, background: 'var(--cin-color-surface-overlay)', color: 'var(--cin-color-text-primary)' }}>modalA</div></Dialog></Modal>
+            </ModalOverlay>
+          </DialogTrigger>
+          {racPopover('popoverA', open)}
+          <CinemaProvider theme={cool}>{racPopover('popoverB', open)}</CinemaProvider>
+        </CinemaProvider>
+      </div>
+    </>
+  );
+}
+
 export function mountLab(root: Root, hash: string) {
-  const app = <Lab />;
+  const app = hash.includes('rac') ? <RacLab /> : <Lab />;
   root.render(hash.includes('strict') ? <StrictMode>{app}</StrictMode> : app);
   if (hash.includes('roots')) {
     const host = document.body.appendChild(document.createElement('div'));
