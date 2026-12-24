@@ -1,5 +1,5 @@
 import { act, render } from '@testing-library/react';
-import { StrictMode, useState } from 'react';
+import { StrictMode, useLayoutEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -152,5 +152,62 @@ describe('token overrides', () => {
     render(<CinemaProvider theme={warm} tokens={{ 'radius-control': '9px' }}><CinemaProvider theme={cool}>x</CinemaProvider></CinemaProvider>);
     const [outer, inner] = layers();
     expect([outer!.style.getPropertyValue('--cin-radius-control'), inner!.style.getPropertyValue('--cin-radius-control')]).toEqual(['9px', '']);
+  });
+});
+
+describe('layer initialisation before portal content mounts (P1-1)', () => {
+  type Seen = { theme?: string; mode?: string; red?: string; layer: HTMLElement | null };
+  // A portaled child's layout effect runs in the commit that first attaches it, before the provider's own layout effects.
+  function Inner({ seen }: { seen: Seen[] }) {
+    useLayoutEffect(() => {
+      const found = layers();
+      const layer = found[found.length - 1] ?? null; // the innermost provider's layer is the last one created
+      seen.push({ theme: layer?.dataset.cinTheme, mode: layer?.dataset.cinMode, red: layer?.style.getPropertyValue('--cin-color-text-primary'), layer });
+    }, []);
+    return null;
+  }
+  const probe = (seen: Seen[]) => () => <LayerPortal><Inner seen={seen} /></LayerPortal>;
+
+  it('a portaled child already sees the layer theme, mode and token overrides in its first layout effect', () => {
+    const seen: Seen[] = [];
+    const Probe = probe(seen);
+    render(<CinemaProvider theme={warm} mode="dark" tokens={{ 'color-text-primary': 'red' }}><Probe /></CinemaProvider>);
+    expect(seen).toHaveLength(1);
+    expect([seen[0]!.theme, seen[0]!.mode, seen[0]!.red]).toEqual(['warm', 'dark', 'red']);
+  });
+
+  it('a nested provider’s portaled child sees its own layer fully initialised', () => {
+    const seen: Seen[] = [];
+    const Probe = probe(seen);
+    render(<CinemaProvider theme={warm}><CinemaProvider theme={cool} tokens={{ 'color-text-primary': 'red' }}><Probe /></CinemaProvider></CinemaProvider>);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]!.layer).toBe(layers()[1]); // the nested provider's layer
+    expect([seen[0]!.theme, seen[0]!.mode, seen[0]!.red]).toEqual(['cool', 'dark', 'red']);
+  });
+
+  it('an overlay opened in the same render as a theme, mode and token change sees the new layer values, on the same layer', () => {
+    const seen: Seen[] = [];
+    const ui = (open: boolean, theme: ThemeManifest, mode: 'light' | 'dark', color: string) => (
+      <CinemaProvider theme={theme} mode={mode} tokens={{ 'color-text-primary': color }}>
+        {open && <LayerPortal><Inner seen={seen} /></LayerPortal>}
+      </CinemaProvider>
+    );
+    const { rerender } = render(ui(false, warm, 'light', 'blue'));
+    const first = layers()[0]!;
+    rerender(ui(true, cool, 'dark', 'red')); // opens the overlay and changes theme, mode and override in one commit
+    expect(seen).toHaveLength(1);
+    expect([seen[0]!.layer, seen[0]!.theme, seen[0]!.mode, seen[0]!.red]).toEqual([first, 'cool', 'dark', 'red']);
+    expect(layers()).toEqual([first]);
+  });
+
+  it('a theme change updates the same layer element and does not recreate it', () => {
+    const seen: Seen[] = [];
+    const Probe = probe(seen);
+    const ui = (theme: ThemeManifest) => <CinemaProvider theme={theme}><Probe /></CinemaProvider>;
+    const { rerender } = render(ui(warm));
+    const first = layers()[0]!;
+    rerender(ui(cool));
+    expect([layers(), first.dataset.cinTheme]).toEqual([[first], 'cool']);
+    expect(seen).toHaveLength(1); // the overlay content was not remounted either
   });
 });

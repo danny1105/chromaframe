@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { TokenName } from '../tokens/contract.js';
 import { CinemaContext, LayerContext } from './context.js';
 import { describeValue, useWarnOnce } from './dev.js';
@@ -52,12 +52,21 @@ export function CinemaProvider({ theme, mode, preferredMode, onModeChange, token
   const scope = useRef<HTMLDivElement>(null);
   const parentLayer = useContext(LayerContext);
   const [layer, setLayer] = useState<HTMLElement | null>(null);
+  const overrides = Object.entries(tokens ?? {}).filter((entry): entry is [string, string] => typeof entry[1] === 'string');
+  // Mirrors the scope onto the layer: at creation (so first-mounted portal content sees a configured layer) and on every update.
+  const mirror = (el: HTMLElement) => {
+    el.dataset.cinTheme = theme.id;
+    el.dataset.cinMode = effective;
+    el.style.cssText = '';
+    for (const [name, value] of overrides) el.style.setProperty(`--cin-${name}`, value);
+  };
   useIsoLayoutEffect(() => {
     if (parentLayer === null) return; // the parent provider has not created its layer yet
     const doc = scope.current!.ownerDocument;
     const el = doc.createElement('div');
     el.setAttribute('data-cin-layer', '');
     el.className = 'cin-layer';
+    mirror(el); // before setLayer: the layer is configured before any portal child can mount into it
     doc.body.append(el);
     setLayer(el);
     return () => {
@@ -65,13 +74,10 @@ export function CinemaProvider({ theme, mode, preferredMode, onModeChange, token
       setLayer(null);
     };
   }, [parentLayer]);
-  const overrides = Object.entries(tokens ?? {}).filter((entry): entry is [string, string] => typeof entry[1] === 'string');
-  useIsoLayoutEffect(() => {
-    if (layer === null) return;
-    layer.dataset.cinTheme = theme.id;
-    layer.dataset.cinMode = effective;
-    layer.style.cssText = '';
-    for (const [name, value] of overrides) layer.style.setProperty(`--cin-${name}`, value);
+  // Insertion effects run in the mutation phase, before any layout effect of the same commit. So content portaled into an existing
+  // layer in a commit that also changes theme, mode or overrides sees the new values in its own layout effect. Updates in place only.
+  useInsertionEffect(() => {
+    if (layer !== null) mirror(layer);
   });
 
   const value = useMemo(() => ({ theme, mode: effective, setMode }), [theme, effective, setMode]);
