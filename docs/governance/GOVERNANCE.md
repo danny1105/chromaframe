@@ -49,7 +49,7 @@ New runtime/peer dependencies need owner approval with: purpose, SPDX license, m
 
 ## 6. Tests, accessibility, documentation (Definition of Done inputs) [APPROVED in direction]
 - Component PRs: behavior tests, keyboard tests per contract, automated axe, controlled/uncontrolled tests, SSR test where relevant. Snapshots alone never satisfy a test requirement.
-- Theme/token PRs: contrast-contract results for every theme and declared mode (WCAG 2.2 AA: 4.5:1 text, 3:1 UI/focus, SC 1.4.11, 2.4.11; 2.4.13 is AAA, a design target only).
+- Theme/token PRs: contrast-contract results for every theme and declared mode (WCAG 2.2 AA ratios: SC 1.4.3 requires 4.5:1 for text; SC 1.4.11 requires 3:1 for user interface components and focus indicators against adjacent colors. SC 2.4.7 Focus Visible and SC 2.4.11 Focus Not Obscured (Minimum) are focus criteria without contrast ratios; SC 2.4.13 Focus Appearance is AAA, a design target only. Numeric ratios alone do not establish conformance).
 - Automated tests are necessary but not sufficient; no compliance claim without evaluated implementation and stated manual testing.
 - Component docs: contract, API, a11y notes, keyboard table, tokens used, limitations.
 

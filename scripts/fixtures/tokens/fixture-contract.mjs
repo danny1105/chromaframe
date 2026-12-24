@@ -9,3 +9,9 @@ export const fixtureContract = {
     { name: 'font-family-body', kind: 'value' },
   ],
 };
+
+// Pairs for the fixture contract (test data).
+export const fixturePairs = [
+  { fg: 'color-text-primary', bg: 'color-surface-page', min: 4.5, basis: 'contract' },
+  { fg: 'color-action-primary-bg', bg: 'color-surface-page', min: 3, basis: 'component' },
+];
