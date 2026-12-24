@@ -1,17 +1,22 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { pathToFileURL } from 'node:url';
 import { contrastProblems } from './lib/contrast.mjs';
 import { inSrgbGamut } from './lib/oklch.mjs';
 import { generate, validate } from './lib/tokens-css.mjs';
 
-// Pitlane (E03-S03b), checked against the real contract and contrast pairs. Needs a build, so the install-free Node 22 lane
-// reports it as skipped; the `check` job builds first and runs it. The build itself also fails on any of these problems.
+// Pitlane (E03-S03b), checked against the real contract and contrast pairs. Needs a build. The install-free Node 22 lane has
+// none and reports these as skipped on purpose. The `check` job builds first and sets CIN_REQUIRE_BUILD=1, so there a missing
+// build FAILS instead of skipping. The build itself also fails on any of these problems.
 const root = new URL('../', import.meta.url);
 const built = existsSync(new URL('dist/tokens/themes/pitlane.js', root));
-const opts = { skip: built ? false : 'no production build in dist/' };
-const load = async (path) => import(pathToFileURL(new URL(path, root).pathname).href);
+const required = process.env.CIN_REQUIRE_BUILD === '1';
+const opts = { skip: built || required ? false : 'no production build in dist/ (set CIN_REQUIRE_BUILD=1 to require it)' };
+const load = async (path) => import(new URL(path, root).href); // a file: URL is already encoded; do not re-encode its pathname
+
+test('a production build is present when the lane requires one', { skip: required ? false : 'not required in this lane' }, () => {
+  assert.ok(built, 'CIN_REQUIRE_BUILD=1 but dist/tokens/themes/pitlane.js is missing: run the build before the script tests');
+});
 
 test('Pitlane declares the whole contract, in the gamut, and passes every contrast pair', opts, async () => {
   const { contract } = await load('dist/tokens/contract.js');

@@ -11,7 +11,7 @@ describe('Pitlane through the provider', () => {
     expect([scope.dataset.cinTheme, scope.dataset.cinMode, document.querySelector<HTMLElement>('[data-cin-layer]')!.dataset.cinTheme]).toEqual(['pitlane', 'dark', 'pitlane']);
   });
 
-  it('a light request on this dark-only theme stays dark and is not reported to onModeChange', () => {
+  it('a light request on this dark-only theme is reported to onModeChange but the theme stays dark', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const onModeChange = vi.fn();
     let setMode!: (mode: 'light') => void;
