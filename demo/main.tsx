@@ -4,6 +4,7 @@ import '../dist/styles.css';
 import './generated/demo-cool.css';
 import './generated/demo-warm.css';
 import { CinemaProvider, useCinema, type Mode, type ThemeManifest } from '../src/index.js';
+import { mountLab } from './lab.js';
 
 // TEMPORARY DEVELOPMENT DEMO. Two temporary themes (demo/themes), generated CSS, no components.
 const themes: Record<string, ThemeManifest> = {
@@ -64,4 +65,6 @@ function App() {
   );
 }
 
-createRoot(document.getElementById('root')!).render(<App />);
+const root = createRoot(document.getElementById('root')!);
+if (location.hash.startsWith('#lab')) mountLab(root, location.hash);
+else root.render(<App />);
