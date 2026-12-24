@@ -1,4 +1,5 @@
-import { render } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { Button, Dialog, DialogTrigger, Modal, Popover } from 'react-aria-components';
 import { describe, expect, it } from 'vitest';
 import { CinemaProvider, type ThemeManifest } from '../src/index.js';
@@ -50,5 +51,27 @@ describe.each([['Modal', ModalDialog], ['Popover', PopoverBox]] as const)('React
     expect(find('o')).not.toBeNull();
     unmount();
     expect([layers().length, find('o')]).toEqual([0, null]);
+  });
+});
+
+describe('modal focus inside a provider layer (jsdom; focus behaviour in real browsers and screen readers is a later check)', () => {
+  it('moves focus into the dialog in the layer, and Escape returns it to the trigger', async () => {
+    const user = userEvent.setup();
+    render(
+      <CinemaProvider theme={warm}>
+        <DialogTrigger>
+          <Button>Open</Button>
+          <Modal><Dialog aria-label="Settings"><Button>Inside</Button></Dialog></Modal>
+        </DialogTrigger>
+      </CinemaProvider>,
+    );
+    const trigger = screen.getByRole('button', { name: 'Open' });
+    await user.click(trigger);
+    const dialog = await screen.findByRole('dialog', { name: 'Settings' });
+    expect(layers()[0]!.contains(dialog)).toBe(true);
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.activeElement).toBe(trigger);
   });
 });
