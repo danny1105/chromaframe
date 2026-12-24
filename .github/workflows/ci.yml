@@ -28,6 +28,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
       - run: npm run test:scripts
+      - run: npm run test:components
 
   scripts-node22:
     runs-on: ubuntu-24.04

@@ -1,6 +1,6 @@
 # ADR 0005: Theme runtime and overlay layers (E02-S04)
 
-**Status: PROPOSED.** The owner approved the approach and the increment sequence with the corrections recorded here (D42). The ADR becomes `Accepted` when the owner says so after the merge. It defines the runtime half of ADR 0003 (provider, mode resolution in code, nested scopes, SSR) and the overlay-layer contracts that decision D32 deferred. It reopens nothing: tokens are ADR 0003, the headless foundation is ADR 0002, CI is ADR 0004. Evidence labels: APPROVED, PROPOSED (a contract this ADR asks the owner to accept), INTENDED (a property the design aims for that is not yet verified), MEASURED, DOCUMENTED, SOURCE-READ, JUDGMENT, UNKNOWN. No hydration, browser or accessibility guarantee is claimed beyond the evidence cited.
+**Status: ACCEPTED by the owner** after the merge of PR #3 (2026-12-24). The owner approved the approach and the increment sequence with the corrections recorded here (D42). It defines the runtime half of ADR 0003 (provider, mode resolution in code, nested scopes, SSR) and the overlay-layer contracts that decision D32 deferred. It reopens nothing: tokens are ADR 0003, the headless foundation is ADR 0002, CI is ADR 0004. Evidence labels: APPROVED, PROPOSED (a contract this ADR asks the owner to accept), INTENDED (a property the design aims for that is not yet verified), MEASURED, DOCUMENTED, SOURCE-READ, JUDGMENT, UNKNOWN. No hydration, browser or accessibility guarantee is claimed beyond the evidence cited.
 
 ## 1. Approved inputs (not reopened)
 | Input | Source |
