@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useContext, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { TokenName } from '../tokens/contract.js';
+import { PortalHost } from '../internal/portal-host.js';
 import { CinemaContext, LayerContext } from './context.js';
 import { describeValue, useWarnOnce } from './dev.js';
 import { manifestProblems, type Mode, type ThemeManifest } from './manifest.js';
@@ -103,7 +104,7 @@ export function CinemaProvider({ theme, mode, preferredMode, onModeChange, token
           data-cin-theme={theme.id}
           data-cin-mode={effective}
         >
-          {children}
+          <PortalHost layer={layer}>{children}</PortalHost>
         </div>
       </LayerContext.Provider>
     </CinemaContext.Provider>
