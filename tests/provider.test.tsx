@@ -1,7 +1,7 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
-import { hydrateRoot } from 'react-dom/client';
+import { hydrateRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CinemaProvider, useCinema, type Mode, type ThemeManifest } from '../src/index.js';
@@ -25,7 +25,10 @@ function Probe({ id = 'probe' }: { id?: string }) {
 
 const scope = (container: HTMLElement) => container.querySelector<HTMLElement>('[data-cin-theme]')!;
 const click = (name: string) => userEvent.click(screen.getByRole('button', { name }));
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+});
 
 describe('CinemaProvider', () => {
   it('renders one scope with the theme id, the resolved mode, the scope class, className and style', () => {
@@ -112,6 +115,57 @@ describe('CinemaProvider', () => {
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
+  it.each<[string, unknown, string]>([
+    ['an invalid id', { id: 'Bad Id', modes: ['light'], defaultMode: 'light' }, 'id must match'],
+    ['an empty id', { id: '', modes: ['light'], defaultMode: 'light' }, 'id must match'],
+    ['empty modes', { id: 'x', modes: [], defaultMode: 'light' }, 'non-empty array'],
+    ['modes that are not an array', { id: 'x', modes: 'light', defaultMode: 'light' }, 'non-empty array'],
+    ['duplicate modes', { id: 'x', modes: ['dark', 'dark'], defaultMode: 'dark' }, 'duplicates'],
+    ['an unsupported mode declaration', { id: 'x', modes: ['light', 'system'], defaultMode: 'light' }, 'only "light" and "dark"'],
+    ['a defaultMode outside modes', { id: 'x', modes: ['light'], defaultMode: 'dark' }, 'defaultMode must be one of modes'],
+    ['a missing manifest', null, 'must be an object'],
+  ])('rejects a manifest with %s', (_name, manifest, message) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(() => render(<CinemaProvider theme={manifest as ThemeManifest}>x</CinemaProvider>)).toThrow(message);
+  });
+
+  it('reports every manifest problem together', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(() => render(<CinemaProvider theme={{ id: '', modes: [], defaultMode: 'x' } as unknown as ThemeManifest}>x</CinemaProvider>)).toThrow(/id must match.*non-empty.*defaultMode/);
+  });
+
+  const circular: Record<string, unknown> = {};
+  circular.self = circular;
+  const malformed: [string, unknown][] = [['a BigInt', 10n], ['a circular object', circular], ['a null-prototype object', Object.create(null)], ['a symbol', Symbol('x')]];
+
+  it.each(malformed)('a malformed mode value (%s) falls back and warns without throwing, in development and production', async (_name, bad) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { container, unmount } = render(<CinemaProvider theme={both} mode={bad as Mode}><Probe /></CinemaProvider>);
+    expect(scope(container).dataset.cinMode).toBe('light');
+    expect(warn).toHaveBeenCalledTimes(1);
+    unmount();
+    vi.stubEnv('NODE_ENV', 'production');
+    const prod = render(<CinemaProvider theme={both}><Probe /></CinemaProvider>);
+    await click('set light'); // a valid call still works
+    (screen.getByRole('button', { name: 'set invalid' }) as HTMLButtonElement).click(); // 'nope' is invalid
+    prod.rerender(<CinemaProvider theme={both} mode={bad as Mode}><Probe /></CinemaProvider>);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it('deduplicates warnings per provider, not across providers', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const theme: ThemeManifest = { id: 'per-provider', modes: ['dark'], defaultMode: 'dark' };
+    const ui = (mode: Mode) => <><CinemaProvider theme={theme} mode={mode}>a</CinemaProvider><CinemaProvider theme={theme} mode={mode}>b</CinemaProvider></>;
+    const { rerender, unmount } = render(ui('light'));
+    expect(warn).toHaveBeenCalledTimes(2);
+    rerender(ui('dark'));
+    rerender(ui('light'));
+    expect(warn).toHaveBeenCalledTimes(2);
+    unmount();
+    render(ui('light'));
+    expect(warn).toHaveBeenCalledTimes(4); // new providers warn again
+  });
+
   it('nested providers resolve their own theme and mode', async () => {
     const { container } = render(
       <CinemaProvider theme={both} mode="dark">
@@ -149,12 +203,17 @@ describe('SSR and hydration (jsdom, not a browser)', () => {
     document.body.append(container);
     const errors: unknown[] = [];
     const consoleError = vi.spyOn(console, 'error').mockImplementation((...args) => void errors.push(args));
-    await act(async () => {
-      hydrateRoot(container, ui, { onRecoverableError: (e) => void errors.push(e) });
-    });
-    expect(errors).toEqual([]);
-    expect(consoleError).not.toHaveBeenCalled();
-    expect(scope(container).dataset.cinMode).toBe('dark');
-    container.remove();
+    let root: Root | undefined;
+    try {
+      await act(async () => {
+        root = hydrateRoot(container, ui, { onRecoverableError: (e) => void errors.push(e) });
+      });
+      expect(errors).toEqual([]);
+      expect(consoleError).not.toHaveBeenCalled();
+      expect(scope(container).dataset.cinMode).toBe('dark');
+    } finally {
+      await act(async () => root?.unmount());
+      container.remove();
+    }
   });
 });

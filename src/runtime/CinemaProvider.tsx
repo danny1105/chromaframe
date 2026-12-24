@@ -1,8 +1,8 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { CinemaContext } from './context.js';
-import { warnOnce } from './dev.js';
-import type { Mode, ThemeManifest } from './manifest.js';
+import { describeValue, useWarnOnce } from './dev.js';
+import { manifestProblems, type Mode, type ThemeManifest } from './manifest.js';
 import { candidateMode, resolveMode } from './resolve-mode.js';
 
 export interface CinemaProviderProps {
@@ -21,6 +21,9 @@ export interface CinemaProviderProps {
 const isMode = (value: unknown): value is Mode => value === 'light' || value === 'dark' || value === 'system';
 
 export function CinemaProvider({ theme, mode, preferredMode, onModeChange, className, style, children }: CinemaProviderProps) {
+  const problems = manifestProblems(theme);
+  if (problems.length > 0) throw new Error(`CinemaProvider: invalid theme manifest: ${problems.join('; ')}`);
+  const warnOnce = useWarnOnce();
   const [selected, setSelected] = useState<Mode | undefined>(undefined);
   const controlled = mode !== undefined;
   const requested = controlled ? mode : selected;
@@ -29,13 +32,13 @@ export function CinemaProvider({ theme, mode, preferredMode, onModeChange, class
   const setMode = useCallback(
     (next: Mode) => {
       if (!isMode(next)) {
-        warnOnce(`invalid:${String(next)}`, `setMode ignored an invalid mode: ${JSON.stringify(next)}`);
+        warnOnce(`invalid:${describeValue(next)}`, () => `setMode ignored an invalid mode: ${describeValue(next)}`);
         return;
       }
       if (!controlled) setSelected(next);
       onModeChange?.(next);
     },
-    [controlled, onModeChange],
+    [controlled, onModeChange, warnOnce],
   );
 
   const value = useMemo(() => ({ theme, mode: effective, setMode }), [theme, effective, setMode]);
@@ -44,12 +47,12 @@ export function CinemaProvider({ theme, mode, preferredMode, onModeChange, class
   useEffect(() => {
     if (wasControlled.current !== controlled) {
       wasControlled.current = controlled;
-      warnOnce('controlled-switch', 'CinemaProvider switched between controlled and uncontrolled mode');
+      warnOnce('controlled-switch', () => 'CinemaProvider switched between controlled and uncontrolled mode');
     }
     if (requested !== undefined && candidateMode(theme, requested) === undefined) {
-      warnOnce(`skipped:${theme.id}:${String(requested)}`, `mode ${JSON.stringify(requested)} is not supported by theme "${theme.id}"; falling back`);
+      warnOnce(`skipped:${theme.id}:${describeValue(requested)}`, () => `mode ${describeValue(requested)} is not supported by theme "${theme.id}"; falling back`);
     }
-  }, [controlled, requested, theme]);
+  }, [controlled, requested, theme, warnOnce]);
 
   return (
     <CinemaContext.Provider value={value}>
