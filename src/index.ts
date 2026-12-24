@@ -1,2 +1,4 @@
-// Public entry point. Components are added by later stories. Types only for now (ADR 0005 section 2).
+// Public entry point. Components are added by later stories (ADR 0005 section 2).
+export { CinemaProvider, type CinemaProviderProps } from './runtime/CinemaProvider.js';
+export { useCinema } from './runtime/context.js';
 export type { Mode, ThemeManifest } from './runtime/manifest.js';
