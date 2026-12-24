@@ -122,6 +122,7 @@ Rule: any epic needing new architecture starts with an architecture-design story
 - E03-S01 Theme methodology and provenance template documented (docs only).
 - E03-S02 Extra sourcing pass for Rush, Midsommar, Grand Budapest (owner-approved cost).
 - E03-S03..S08 One story per theme (Pitlane, Meadowlight, Emberplate, Sodium Haze, Patisserie, Hazeline): palette brief with provenance, primitives, semantic mapping, supported modes, contrast + CVD results, differentiation check vs others. AC: owner approves palette, name, modes; passes E02-S03; differentiation rule satisfied.
+- E03-S03c Pitlane colour-vision-deficiency validation (scheduled from review finding P2-5). Verify the Machado 2009 coefficients against the published source (V4 open item 5: they were typed from memory), then run the V4 method (severity 1.0, linear RGB, CIEDE2000) on the final approved palette. Reports for owner review; no new dependency; no palette change by itself. Earlier-draft V4 numbers are not evidence for the final palette. Depends: E03-S03b. Not started.
 - E03-S09 Public theme name clearance and credits page (owner manual checks; counsel review).
 
 ### E04 Quality and release infrastructure (M1)
