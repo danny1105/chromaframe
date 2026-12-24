@@ -5,7 +5,7 @@
     --cin-palette-ink: oklch(0.2 0.01 260);
     --cin-palette-night: oklch(0.18 0.01 260);
     --cin-palette-paper: oklch(0.98 0.005 90);
-    --cin-palette-signal: oklch(0.65 0.17 60);
+    --cin-palette-signal: oklch(0.65 0.13 60);
   }
   [data-cin-theme="fixture-pair"][data-cin-mode="light"] {
     color-scheme: light;

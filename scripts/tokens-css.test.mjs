@@ -82,6 +82,14 @@ test('OKLCH values: finite numbers and valid ranges; authored values are emitted
   assert.match(css([t])['fixture-pair.css'], /--cin-palette-paper: oklch\(0\.123456789 0 360 \/ 0\);/);
 });
 
+test('gamut: out-of-gamut primitives (used or unused) fail with theme id and primitive name; alpha is independent', () => {
+  bad((t) => (t.primitives.unusedloud = { l: 0.7, c: 0.4, h: 150 }), /fixture-pair: primitive "unusedloud" is outside the sRGB gamut/);
+  bad((t) => (t.primitives.paper = { l: 0.7, c: 0.4, h: 150, alpha: 0 }), /primitive "paper" is outside the sRGB gamut/);
+  const t = clone(fixturePair);
+  t.primitives.accent = { l: 0.627955360615, c: 0.257683307736, h: 29.233885192343, alpha: 0 };
+  assert.match(css([t])['fixture-pair.css'], /--cin-palette-accent: oklch\(0\.627955360615 0\.257683307736 29\.233885192343 \/ 0\);/);
+});
+
 test('identifiers and modes: invalid ids, duplicates, unsupported or empty mode sets', () => {
   bad((t) => (t.id = 'Fixture_Pair'), /invalid theme id/);
   bad((t) => (t.modes = []), /modes must be/);

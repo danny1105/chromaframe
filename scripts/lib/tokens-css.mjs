@@ -5,7 +5,9 @@
 // Output per theme, in `@layer cin.tokens`: a theme block with `--cin-palette-*` primitives; one block per mode that
 // declares the COMPLETE semantic contract (so a nested scope never inherits a theme value from its parent); and, for
 // two-mode themes, a `system` block with the defaultMode tokens plus a prefers-color-scheme block for the other mode.
-// Authored numbers are emitted exactly as written. Output depends only on the inputs' content, never on their order.
+// Out-of-gamut primitives are build errors, never silently clamped. Authored numbers are emitted exactly as written. Output depends only on the inputs' content, never on their order.
+import { inSrgbGamut } from './oklch.mjs';
+
 const NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 const MODES = ['light', 'dark'];
 const STRUCTURAL = /[;{}<>\\\r\n]|\/\*|\*\//;
@@ -21,6 +23,8 @@ function oklchProblem(v) {
   if (v.c < 0) return `chroma ${v.c} is negative`;
   if (v.h < 0 || v.h > 360) return `hue ${v.h} is outside 0..360`;
   if (v.alpha !== undefined && (!num(v.alpha) || v.alpha < 0 || v.alpha > 1)) return `alpha ${v.alpha} is not a number in 0..1`;
+  // Alpha plays no part here. Out-of-gamut colors are rejected, never clamped (see oklch.mjs for the tolerance).
+  if (!inSrgbGamut(v)) return 'is outside the sRGB gamut; reduce its chroma';
   return null;
 }
 

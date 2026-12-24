@@ -9,7 +9,7 @@ export const fixturePair = {
   primitives: {
     paper: { l: 0.98, c: 0.005, h: 90 }, ink: { l: 0.2, c: 0.01, h: 260 },
     night: { l: 0.18, c: 0.01, h: 260 }, bone: { l: 0.94, c: 0.005, h: 90 },
-    accent: { l: 0.55, c: 0.15, h: 250 }, signal: { l: 0.65, c: 0.17, h: 60 },
+    accent: { l: 0.55, c: 0.15, h: 250 }, signal: { l: 0.65, c: 0.13, h: 60 },
   },
   semantic: {
     light: { 'color-surface-page': { ref: 'paper' }, 'color-text-primary': { ref: 'ink' }, 'color-action-primary-bg': { ref: 'accent' }, 'color-focus-ring': { ref: 'signal' }, ...shared },
