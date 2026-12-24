@@ -2,7 +2,7 @@
   [data-cin-theme="fixture-solo"] {
     --cin-palette-chalk: oklch(0.95 0.01 30);
     --cin-palette-coal: oklch(0.15 0.02 30);
-    --cin-palette-glow: oklch(0.7 0.12 30 / 0.5);
+    --cin-palette-glow: oklch(0.8 0.1 30 / 0.5);
   }
   [data-cin-theme="fixture-solo"][data-cin-mode="dark"] {
     color-scheme: dark;

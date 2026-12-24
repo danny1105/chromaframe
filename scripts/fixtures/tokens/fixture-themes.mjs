@@ -22,7 +22,7 @@ export const fixtureSolo = {
   label: 'Fixture dark-only (test data)',
   modes: ['dark'],
   defaultMode: 'dark',
-  primitives: { coal: { l: 0.15, c: 0.02, h: 30 }, chalk: { l: 0.95, c: 0.01, h: 30 }, glow: { l: 0.7, c: 0.12, h: 30, alpha: 0.5 } },
+  primitives: { coal: { l: 0.15, c: 0.02, h: 30 }, chalk: { l: 0.95, c: 0.01, h: 30 }, glow: { l: 0.8, c: 0.1, h: 30, alpha: 0.5 } },
   semantic: {
     dark: { 'color-surface-page': { ref: 'coal' }, 'color-text-primary': { ref: 'chalk' }, 'color-action-primary-bg': { ref: 'glow' }, 'color-focus-ring': { ref: 'chalk' }, ...shared, 'radius-control': '0' },
   },

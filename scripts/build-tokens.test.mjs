@@ -5,8 +5,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { validatePairs } from './lib/contrast.mjs';
 import { validate } from './lib/tokens-css.mjs';
-import { fixtureContract } from './fixtures/tokens/fixture-contract.mjs';
+import { fixtureContract, fixturePairs } from './fixtures/tokens/fixture-contract.mjs';
 import { fixturePair, fixtureSolo } from './fixtures/tokens/fixture-themes.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -15,16 +16,17 @@ const REAL = join(root, 'dist/tokens/contract.js'); // present only after `tsc`;
 const golden = (f) => readFileSync(join(root, 'scripts/fixtures/tokens/golden', f), 'utf8');
 
 // A temporary workspace holding a contract module and theme modules, so the CLI never touches the real dist/.
-function workspace(contract, themes) {
+function workspace(contract, themes, pairs = fixturePairs) {
   const d = mkdtempSync(join(tmpdir(), 'tokens-'));
   mkdirSync(join(d, 'themes'));
   writeFileSync(join(d, 'package.json'), '{"type":"module"}');
   writeFileSync(join(d, 'contract.js'), `export const contract = ${JSON.stringify(contract)};`);
+  writeFileSync(join(d, 'pairs.js'), `export const contrastPairs = ${JSON.stringify(pairs)};`);
   for (const t of themes) writeFileSync(join(d, 'themes', `${t.id}.js`), `export default ${JSON.stringify(t)};`);
   return d;
 }
 const cli = (d, extra = []) => {
-  const r = spawnSync(process.execPath, [SCRIPT, '--contract', join(d, 'contract.js'), '--themes', join(d, 'themes'), '--out', join(d, 'out'), ...extra], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [SCRIPT, '--contract', join(d, 'contract.js'), '--pairs', join(d, 'pairs.js'), '--themes', join(d, 'themes'), '--out', join(d, 'out'), ...extra], { encoding: 'utf8' });
   return { status: r.status, out: r.stdout + r.stderr };
 };
 const outFiles = (d) => (existsSync(join(d, 'out')) ? readdirSync(join(d, 'out')).sort() : []);
@@ -78,16 +80,42 @@ test('invalid input fails with a clear message and writes nothing', () => {
   assert.match(cli(d, ['--bogus', 'x']).out, /bad argument/);
 });
 
-test('real contract: 25 color and 6 value tokens, valid names, and a complete theme generates', { skip: !existsSync(REAL) && 'needs `tsc` output in dist/' }, async () => {
+test('contrast violations fail the build, are aggregated, and write nothing; zero themes still succeed', () => {
+  const weak = structuredClone(fixturePair);
+  weak.primitives.ink = weak.primitives.paper; // light mode: text-primary == surface-page (1:1)
+  weak.primitives.bone = weak.primitives.night; // dark mode: text-primary == surface-page (1:1)
+  const d = workspace(fixtureContract, [weak, fixtureSolo]);
+  const r = cli(d);
+  assert.equal(r.status, 1);
+  assert.match(r.out, /contrast contract not met/);
+  assert.match(r.out, /fixture-pair \[light\]: color-text-primary on color-surface-page is 1\.00:1; requires at least 4\.5:1/);
+  assert.match(r.out, /fixture-pair \[dark\]: color-text-primary on color-surface-page is 1\.00:1/);
+  assert.deepEqual(outFiles(d), []);
+  assert.equal(cli(workspace(fixtureContract, [])).status, 0);
+  const bad = workspace(fixtureContract, [fixturePair], [{ fg: 'color-nope', bg: 'color-surface-page', min: 4.5, basis: 'contract' }]);
+  assert.match(cli(bad).out, /invalid contrast pairs/);
+  assert.match(cli(workspace(fixtureContract, []), ['--pairs', join(bad, 'missing.js')]).out, /compile the sources first/);
+});
+
+test('real contract and pair matrix: 31 tokens, a satisfiable theme builds, and a violation is reported', { skip: !existsSync(REAL) && 'needs `tsc` output in dist/' }, async () => {
   const { contract, tokens } = await import(pathToFileURL(REAL).href);
+  const { contrastPairs } = await import(pathToFileURL(join(root, 'dist/tokens/contrast.js')).href);
   assert.deepEqual([tokens.length, tokens.filter((t) => t.kind === 'color').length, tokens.filter((t) => t.kind === 'value').length], [31, 25, 6]);
-  assert.ok(tokens.every((t) => /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(t.name)));
-  assert.equal(new Set(tokens.map((t) => t.name)).size, 31);
-  const values = Object.fromEntries(tokens.map((t) => [t.name, t.kind === 'color' ? { ref: 'base' } : '1px']));
-  const theme = { id: 'fixture-real', label: 'Fixture for the real contract (test data)', modes: ['light'], defaultMode: 'light', primitives: { base: { l: 0.5, c: 0, h: 0 } }, semantic: { light: values } };
+  assert.ok(tokens.every((t) => /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(t.name)) && new Set(tokens.map((t) => t.name)).size === 31);
+  validatePairs(contract, contrastPairs);
+  assert.ok(contrastPairs.length > 0 && contrastPairs.every((p) => [3, 4.5].includes(p.min)));
+  const pick = (n) => (/surface-(page|raised|overlay|field)$|text-inverse|text-on-action/.test(n) ? 'paper' : /surface-inverse|text-primary|focus-ring|scrim/.test(n) ? 'ink'
+    : /text-secondary/.test(n) ? 'mid' : /border|text-disabled/.test(n) ? 'edge' : /primary-bg/.test(n) ? 'deep' : /danger/.test(n) ? 'red' : 'tint');
+  const values = Object.fromEntries(tokens.map((t) => [t.name, t.kind === 'color' ? { ref: pick(t.name) } : '1px']));
+  const primitives = { paper: { l: 0.98, c: 0, h: 0 }, ink: { l: 0.2, c: 0, h: 0 }, mid: { l: 0.4, c: 0, h: 0 }, edge: { l: 0.5, c: 0, h: 0 }, tint: { l: 0.92, c: 0, h: 0 }, deep: { l: 0.4, c: 0.08, h: 250 }, red: { l: 0.45, c: 0.15, h: 25 } };
+  const theme = { id: 'fixture-real', label: 'Fixture for the real contract (test data)', modes: ['light'], defaultMode: 'light', primitives, semantic: { light: values } };
   validate(contract, [theme]);
-  const d = workspace(contract, [theme]);
+  const d = workspace(contract, [theme], contrastPairs);
   assert.equal(cli(d).status, 0);
   assert.equal([...readFileSync(join(d, 'out/fixture-real.css'), 'utf8').matchAll(/^ {4}--cin-(?!palette)/gm)].length, 31);
   assert.throws(() => validate(contract, [{ ...theme, semantic: { light: { ...values, 'color-surface-page': '#fff' } } }]), /must be \{ref\}/);
+  const weak = { ...theme, id: 'fixture-weak', semantic: { light: { ...values, 'color-text-secondary': { ref: 'tint' } } } };
+  const r = cli(workspace(contract, [weak], contrastPairs));
+  assert.equal(r.status, 1);
+  assert.match(r.out, /fixture-weak \[light\]: color-text-secondary on color-surface-page is 1\.\d\d:1; requires at least 4\.5:1/);
 });
