@@ -102,7 +102,7 @@ Other useful numbers: text-primary on page 15.90; text-secondary on page 7.49; d
 Pitlane is the only theme with a red primary. Against the other proposed dark themes the primary hue differs by at least 41 degrees (V4 section 3.4), so the differentiation rule is satisfied for the themes that exist in the proposal.
 
 ## 7. Unknowns and deferred checks
-- UNKNOWN: a fresh colour-vision-deficiency check of this exact palette (V4 measured an earlier draft's brand and danger pair); done in the implementation story.
+- UNKNOWN: colour-vision-deficiency results for this exact palette. V4's figures were measured on an earlier draft's brand and danger pair and say nothing about this palette. V4's Machado coefficients were typed from memory and are unverified (V4 open item 5), and no independent source was available when this brief was written. Scheduled as **E03-S03c** in `epic.md`: verify the coefficients against the published source, then run the V4 method (severity 1.0, linear RGB, CIEDE2000) on the final palette. It reports for owner review; it changes no palette by itself.
 - Deferred: forced-colors and increased-contrast mappings (E02-S05); name and trademark clearance (E03-S09); application-level validation (the playground, then reference apps); chart palettes.
 - Dark only: a light variant would be a separate owner decision.
 
