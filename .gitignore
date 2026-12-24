@@ -28,3 +28,6 @@ npm-debug.log*
 # local tooling
 .claude/settings.local.json
 .tmp/
+
+# demo output (generated)
+demo/generated/

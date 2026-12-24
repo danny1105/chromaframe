@@ -37,7 +37,7 @@
     "check-identity": "node scripts/check-identity.mjs",
     "test:scripts": "node --test scripts/*.test.mjs",
     "test:components": "vitest run",
-    "dev": "vite demo"
+    "dev": "node demo/prepare.mjs && vite demo"
   },
   "devDependencies": {
     "@testing-library/dom": "10.4.2",
