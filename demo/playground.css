@@ -1,0 +1,19 @@
+/* Playground chrome only. Unlayered on purpose: it is demo scaffolding, not part of the library. */
+body { margin: 0; }
+.pg-root { min-height: 100vh; }
+.pg-toolbar { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; padding: 12px 24px; border-bottom: 1px solid var(--cin-color-border-default); background: var(--cin-color-surface-raised); }
+.pg-body { display: grid; grid-template-columns: 220px 1fr; gap: 24px; padding: 24px; }
+.pg-body > :not(nav) { min-width: 0; }
+.pg-body nav { display: flex; flex-direction: column; gap: 4px; }
+.pg-body nav a { padding: 6px 10px; border-radius: var(--cin-radius-control); color: var(--cin-color-text-secondary); text-decoration: none; }
+.pg-body nav a[aria-current] { background: var(--cin-color-item-selected-bg); color: var(--cin-color-text-primary); }
+.pg-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 12px; list-style: none; margin: 0; padding: 0; }
+.pg-swatches li { display: grid; gap: 2px; }
+.pg-swatch { height: 40px; border: 1px solid var(--cin-color-border-default); border-radius: var(--cin-radius-control); }
+.pg-panel { padding: 16px; border: 1px solid var(--cin-color-border-default); border-radius: var(--cin-radius-container); }
+.pg-nested { margin-top: 16px; padding: 16px; border-radius: var(--cin-radius-container); }
+@media (max-width: 720px) {
+  .pg-body { grid-template-columns: 1fr; padding: 16px; }
+  .pg-body nav { flex-direction: row; flex-wrap: wrap; }
+  .pg-toolbar { padding: 12px 16px; }
+}
