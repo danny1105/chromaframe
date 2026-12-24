@@ -42,6 +42,8 @@
 | D35 | E04-S02 narrow CI skeleton approved in principle subject to ADR 0004 acceptance (E04-S01 first); lint execution removed from E04-S02 and scheduled as E04-S09; no lint dependencies selected | Approved in principle |
 | D36 | ADR 0004 accepted. Action pins approved: `actions/checkout` v7.0.1 and `actions/setup-node` v7.2.0 by full commit SHA; `package-manager-cache: false` explicit; `.nvmrc` stays the primary Node source; the Node 22.14.0 download is acceptable | Approved |
 | D37 | E01-S08 split: E01-S08a (size count, root lockfile and pure-rename handling, binary rejection, exception-record validation from the PR head by exact PR number, pull_request-only `size-check` job) now; E01-S08b (generated-file manifest, regeneration check) deferred and non-blocking. Exception-record validation is not owner-approval verification | Approved |
+| D38 | ADR 0003 outline approved: TypeScript token modules plus a small dependency-free generator; `--cin-` prefix; OKLCH authoring and output, sRGB-only gamut, no emitted hex fallbacks; mode, contrast and motion axes (density reserved); separate overlay-contract ADR drafted when it blocks E02-S04; themes may support different mode sets, persistence is optional and consumer-owned, forced colors are distinct from increased contrast, accessibility outranks cinematic fidelity | Approved |
+| D39 | ADR 0003 accepted. With neither `mode` nor `preferredMode` supplied, the theme's declared `defaultMode` applies; following the system preference is an explicit opt-in. CSS-resolved system mode removes JavaScript-dependent initialization but does not by itself guarantee the absence of FOUC; stylesheet loading and SSR integration still need verification | Approved |
 
 ## 1. Vision
 A React + TypeScript UI library and design system where curated cinematic themes are first-class: `<CinemaProvider theme="...">` re-identifies a whole application without changing component code. Distributed eventually as open source on npm.
@@ -104,7 +106,7 @@ Rule: any epic needing new architecture starts with an architecture-design story
 - E02-S01 Architecture-design: token tiers, naming prefix, source format (TS vs DTCG/Style Dictionary), OKLCH authoring + gamut/fallback, theme scoping/nesting, portal scope inheritance, SSR/FOUC strategy, density/motion/contrast axes (ADR 0003).
 - E02-S02 Token schema + generator producing `tokens.css` (with one dummy theme). AC: generated output deterministic; golden snapshot.
 - E02-S03 Contrast contract test (WCAG 2.2 AA pair matrix over all themes/modes; sRGB-resolved incl. alpha/color-mix). AC: fails CI on any pair < threshold.
-- E02-S04 CinemaProvider/theme runtime (attribute-based, cookie+localStorage persistence, system mode, nested scopes, blocking-script fallback, SSR test). Depends: S01-S02.
+- E02-S04 CinemaProvider/theme runtime (attribute-based; optional consumer-owned persistence, CSS-resolved system mode, nested scopes, no shipped blocking script, per ADR 0003; SSR test). Depends: S01-S02.
 - E02-S05 Forced-colors, prefers-contrast, reduced-motion mappings. 
 - E02-S06 Density mode tokens (compact/comfortable).
 - E02-S07 Chart palette tokens (CVD-safe, 3:1 on surface, pattern/label guidance). Depends: V3 chart findings.
@@ -178,7 +180,8 @@ A story is Done only when its acceptance criteria and evidence are satisfied and
 | E01-S05 Repository init | **Done** | Evidence: local identity verified; remote verified (E01-S09); initial commit `a6294b1` (30 files, 2,771 added, 0 deleted, one-time exception D23). Pushed by the owner to `danny1105/chromaframe` (public, default branch `main`, 2026-12-23); commits `a6294b1`, `64257dc`. |
 | E01-S09 Remote naming | **Done** | Evidence (owner-run): `git ls-remote` over the personal SSH alias succeeded with empty output (repo exists, no refs); `gh auth status` active account `danny1105`; `gh repo view` → `danny1105/chromaframe`, PUBLIC; `origin` set to the lowercase URL via the personal host alias. Nothing pushed. Note: repo is public, so commit contents are publicly visible once pushed. |
 | E01-S06 | **Done** | Accepted by the owner. `CONTRIBUTING.md` derived from governance v3 without new rules; commit `33e9df7` pushed to `danny1105/chromaframe`; the pre-push identity hook passed on the live push. |
-| E01-S08a | Drafted, awaiting owner acceptance | `scripts/check-size.mjs`, tests and the `size-check` job. GitHub-hosted behavior is pending the first pull request. |
+| E01-S08a | **Done** | Accepted by the owner. Commit `f66dc8d` (push run 51415719508 passed). Verified on a throwaway PR: run 51415972258 passed with `total counted: 3`; run 51416193409 failed `size-check` with `total counted: 401` and the missing-exception message for PR #1; PR closed unmerged. Exception-pass path is covered by local tests only. |
+| E02-S01 | **Done** | ADR 0003 accepted by the owner (D38, D39). Next: E02-S02 (generator) and the token implementation. The overlay-contract ADR is drafted when it blocks E02-S04. |
 | E01-S08b | Deferred (non-blocking) | Generated-file manifest and regeneration check; generated files count in full until then. |
 | E01-S13 | Scheduled (non-blocking) | Governance hardening follow-up to E01-S06b; not started. |
 | E04-S01 | **Done** | ADR 0004 accepted by the owner (D36); pushed in `0ba3bc4`. |
