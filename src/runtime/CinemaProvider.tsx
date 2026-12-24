@@ -1,6 +1,7 @@
 'use client';
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { CinemaContext } from './context.js';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import type { TokenName } from '../tokens/contract.js';
+import { CinemaContext, LayerContext } from './context.js';
 import { describeValue, useWarnOnce } from './dev.js';
 import { manifestProblems, type Mode, type ThemeManifest } from './manifest.js';
 import { candidateMode, resolveMode } from './resolve-mode.js';
@@ -13,14 +14,19 @@ export interface CinemaProviderProps {
   preferredMode?: Mode;
   /** Called by `setMode` with the requested mode, so the consumer can persist it. */
   onModeChange?: (mode: Mode) => void;
+  /** Inline overrides of semantic tokens, applied to the scope and its overlay layer. Not validated or contrast-checked. */
+  tokens?: Partial<Record<TokenName, string | undefined>>;
   className?: string;
   style?: CSSProperties;
   children?: ReactNode;
 }
 
+// Layout effects do not run on the server and React 18 warns about them there.
+const useIsoLayoutEffect = typeof document === 'undefined' ? useEffect : useLayoutEffect;
+
 const isMode = (value: unknown): value is Mode => value === 'light' || value === 'dark' || value === 'system';
 
-export function CinemaProvider({ theme, mode, preferredMode, onModeChange, className, style, children }: CinemaProviderProps) {
+export function CinemaProvider({ theme, mode, preferredMode, onModeChange, tokens, className, style, children }: CinemaProviderProps) {
   const problems = manifestProblems(theme);
   if (problems.length > 0) throw new Error(`CinemaProvider: invalid theme manifest: ${problems.join('; ')}`);
   const warnOnce = useWarnOnce();
@@ -41,6 +47,33 @@ export function CinemaProvider({ theme, mode, preferredMode, onModeChange, class
     [controlled, onModeChange, warnOnce],
   );
 
+  // The scope's overlay layer (ADR 0005 section 5, amendment 1): always a child of the body. A nested provider waits for its
+  // parent's layer, so its own is appended after it and its overlays stack above every ancestor scope's, in any open order.
+  const scope = useRef<HTMLDivElement>(null);
+  const parentLayer = useContext(LayerContext);
+  const [layer, setLayer] = useState<HTMLElement | null>(null);
+  useIsoLayoutEffect(() => {
+    if (parentLayer === null) return; // the parent provider has not created its layer yet
+    const doc = scope.current!.ownerDocument;
+    const el = doc.createElement('div');
+    el.setAttribute('data-cin-layer', '');
+    el.className = 'cin-layer';
+    doc.body.append(el);
+    setLayer(el);
+    return () => {
+      el.remove();
+      setLayer(null);
+    };
+  }, [parentLayer]);
+  const overrides = Object.entries(tokens ?? {}).filter((entry): entry is [string, string] => typeof entry[1] === 'string');
+  useIsoLayoutEffect(() => {
+    if (layer === null) return;
+    layer.dataset.cinTheme = theme.id;
+    layer.dataset.cinMode = effective;
+    layer.style.cssText = '';
+    for (const [name, value] of overrides) layer.style.setProperty(`--cin-${name}`, value);
+  });
+
   const value = useMemo(() => ({ theme, mode: effective, setMode }), [theme, effective, setMode]);
 
   const wasControlled = useRef(controlled);
@@ -56,9 +89,17 @@ export function CinemaProvider({ theme, mode, preferredMode, onModeChange, class
 
   return (
     <CinemaContext.Provider value={value}>
-      <div className={className ? `cin-scope ${className}` : 'cin-scope'} style={style} data-cin-theme={theme.id} data-cin-mode={effective}>
-        {children}
-      </div>
+      <LayerContext.Provider value={layer}>
+        <div
+          ref={scope}
+          className={className ? `cin-scope ${className}` : 'cin-scope'}
+          style={{ ...style, ...Object.fromEntries(overrides.map(([name, v]) => [`--cin-${name}`, v])) } as CSSProperties}
+          data-cin-theme={theme.id}
+          data-cin-mode={effective}
+        >
+          {children}
+        </div>
+      </LayerContext.Provider>
     </CinemaContext.Provider>
   );
 }

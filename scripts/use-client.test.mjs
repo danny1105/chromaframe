@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 // Modules that call createContext or hooks must be client modules; TypeScript preserves the directive into dist.
-const modules = ['CinemaProvider', 'context'];
+const modules = ['CinemaProvider', 'LayerPortal', 'context'];
 const firstLine = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').split('\n')[0];
 
 test('runtime sources start with the use client directive', () => {

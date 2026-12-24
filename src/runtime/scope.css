@@ -4,4 +4,11 @@
     color: var(--cin-color-text-primary);
     font-family: var(--cin-font-family-body);
   }
+
+  /* Overlay layer: no box, so no containing block, clipping or stacking context (ADR 0005 section 5). */
+  .cin-layer {
+    display: contents;
+    color: var(--cin-color-text-primary);
+    font-family: var(--cin-font-family-body);
+  }
 }

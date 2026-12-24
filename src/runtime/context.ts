@@ -11,6 +11,9 @@ export interface CinemaValue {
 
 export const CinemaContext = createContext<CinemaValue | null>(null);
 
+/** The provider's overlay layer: undefined outside any provider, null until the layer exists, then the element. */
+export const LayerContext = createContext<HTMLElement | null | undefined>(undefined);
+
 export function useCinema(): CinemaValue {
   const value = useContext(CinemaContext);
   if (value === null) throw new Error('useCinema must be used inside a CinemaProvider');
