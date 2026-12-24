@@ -32,7 +32,7 @@
   },
   "scripts": {
     "clean": "node scripts/clean.mjs",
-    "build": "node scripts/clean.mjs && tsc -p tsconfig.json && node scripts/build-css.mjs",
+    "build": "node scripts/clean.mjs && tsc -p tsconfig.json && node scripts/build-css.mjs && node scripts/build-tokens.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "check-identity": "node scripts/check-identity.mjs",
     "test:scripts": "node --test scripts/*.test.mjs"

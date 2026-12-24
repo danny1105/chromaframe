@@ -183,7 +183,7 @@ A story is Done only when its acceptance criteria and evidence are satisfied and
 | E01-S06 | **Done** | Accepted by the owner. `CONTRIBUTING.md` derived from governance v3 without new rules; commit `33e9df7` pushed to `danny1105/chromaframe`; the pre-push identity hook passed on the live push. |
 | E01-S08a | **Done** | Accepted by the owner. Commit `f66dc8d` (push run 51415719508 passed). Verified on a throwaway PR: run 51415972258 passed with `total counted: 3`; run 51416193409 failed `size-check` with `total counted: 401` and the missing-exception message for PR #1; PR closed unmerged. Exception-pass path is covered by local tests only. |
 | E02-S01 | **Done** | ADR 0003 accepted by the owner (D38, D39). Next: E02-S02 (generator) and the token implementation. The overlay-contract ADR is drafted when it blocks E02-S04. |
-| E02-S02 | In progress | Increments (D40): 0+a allowlist (`docs/browser-support.md`) and generator core; b typed contract, CLI and build wiring; c OKLCH-to-sRGB gamut validation. Not Done until c is verified. 0+a drafted, awaiting owner review. |
+| E02-S02 | In progress | Increments (D40): 0+a allowlist (`docs/browser-support.md`) and generator core; b typed contract, CLI and build wiring; c OKLCH-to-sRGB gamut validation. Not Done until c is verified. 0+a accepted (commit `971272c`); b drafted (typed 31-token contract, `build-tokens` CLI, build wiring), awaiting owner review. |
 | E01-S08b | Deferred (non-blocking) | Generated-file manifest and regeneration check; generated files count in full until then. |
 | E01-S13 | Scheduled (non-blocking) | Governance hardening follow-up to E01-S06b; not started. |
 | E04-S01 | **Done** | ADR 0004 accepted by the owner (D36); pushed in `0ba3bc4`. |
