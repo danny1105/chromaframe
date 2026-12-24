@@ -72,6 +72,6 @@ describe('modal focus inside a provider layer (jsdom; focus behaviour in real br
     await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(document.activeElement).toBe(trigger);
+    await waitFor(() => expect(document.activeElement).toBe(trigger)); // React Aria restores focus in a requestAnimationFrame
   });
 });
