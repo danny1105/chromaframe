@@ -1,0 +1,7 @@
+@layer cin.components {
+  .cin-scope {
+    background: var(--cin-color-surface-page);
+    color: var(--cin-color-text-primary);
+    font-family: var(--cin-font-family-body);
+  }
+}
