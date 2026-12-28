@@ -45,6 +45,28 @@ describe('TextField', () => {
     });
   });
 
+  describe('accessible-name enforcement', () => {
+    it.each([
+      ['an empty label', { label: '' }],
+      ['a null label', { label: null }],
+      ['a false label', { label: false }],
+      ['an empty aria-label', { 'aria-label': '' }],
+    ])('warns in development for %s and renders no label element', (_name, naming) => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      // The types reject the empty labels; cast so the runtime behaviour is still exercised (an empty aria-label compiles, so the warning covers it).
+      const { container } = render(<TextField {...(naming as { 'aria-label': string })} />);
+      expect(warn.mock.calls.flat().join(' ')).toMatch(/aria-label or aria-labelledby/);
+      expect(container.querySelector('label')).toBeNull();
+      warn.mockRestore();
+    });
+
+    it('still accepts element and number labels', () => {
+      render(<><TextField label={<em>Rich</em>} /><TextField label={0} /></>);
+      expect(screen.getByRole('textbox', { name: 'Rich' })).toBeTruthy();
+      expect(screen.getByRole('textbox', { name: '0' })).toBeTruthy();
+    });
+  });
+
   describe('sizes and states', () => {
     it.each(['sm', 'md', 'lg'] as const)('passes the %s size to its input', (size) => {
       render(<TextField label="Name" size={size} />);
@@ -169,6 +191,13 @@ describe('TextField', () => {
     it('keeps a context className beside ours, and a consumer value replaces a context function', () => {
       inContext({ className: 'ctx' }, <TextField label="A" />);
       expect(root().className).toBe('ctx cin-text-field');
+    });
+
+    it('shows the required marker when isRequired comes from the context, and an explicit false overrides it', () => {
+      inContext({ isRequired: true }, <><TextField label="Inherited" /><TextField label="Overridden" isRequired={false} /></>);
+      const marker = (name: string) => screen.getByRole('textbox', { name: new RegExp(name) }).closest('.cin-text-field')!.querySelector('.cin-field__required');
+      expect([(screen.getByRole('textbox', { name: /Inherited/ }) as HTMLInputElement).required, marker('Inherited')?.getAttribute('aria-hidden')]).toEqual([true, 'true']);
+      expect([(screen.getByRole('textbox', { name: /Overridden/ }) as HTMLInputElement).required, marker('Overridden')]).toEqual([false, null]);
     });
 
     it('applies a context function className and takes other contextual props, with explicit props winning', () => {

@@ -5,11 +5,13 @@ import { withClass } from '../../internal/class-name.js';
 import { FieldLabel, FieldMessages } from '../field/index.js';
 import { Input } from '../input/index.js';
 
-type FieldName = { label: ReactNode } | { 'aria-label': string } | { 'aria-labelledby': string };
+/** Any renderable label except the values that render nothing (`null`, `undefined`, booleans, `''`). */
+type LabelNode = Exclude<ReactNode, null | undefined | boolean | ''>;
+type FieldName = { label: LabelNode } | { 'aria-label': string } | { 'aria-labelledby': string };
 
 /** A field needs an accessible name: a visible `label`, or `aria-label` or `aria-labelledby`. */
 export type TextFieldProps = Omit<AriaTextFieldProps, 'children'> & {
-  label?: ReactNode;
+  label?: LabelNode;
   description?: ReactNode;
   /** Shown while the field is invalid. With none, the browser's validation message is shown. */
   errorMessage?: FieldErrorProps['children'];
@@ -28,12 +30,17 @@ export const TextField = forwardRef<HTMLDivElement, TextFieldProps>(function Tex
   ref,
 ) {
   const inherited = useSlottedContext(TextFieldContext, props.slot)?.className;
+  const hasLabel = label != null && typeof label !== 'boolean' && label !== '';
   const classes = withClass('cin-text-field', className ?? (typeof inherited === 'function' ? inherited : undefined));
   return (
     <AriaTextField {...props} ref={ref} className={classes}>
-      {label != null ? <FieldLabel isRequired={props.isRequired}>{label}</FieldLabel> : null}
-      <Input size={size} placeholder={placeholder} />
-      <FieldMessages description={description} errorMessage={errorMessage} />
+      {({ isRequired }) => (
+        <>
+          {hasLabel ? <FieldLabel isRequired={isRequired}>{label}</FieldLabel> : null}
+          <Input size={size} placeholder={placeholder} />
+          <FieldMessages description={description} errorMessage={errorMessage} />
+        </>
+      )}
     </AriaTextField>
   );
 });
