@@ -153,6 +153,26 @@ describe('playground shell', () => {
     expect([layer().dataset.cinTheme, screen.getAllByRole('textbox').length]).toEqual(['demo-cool', 12]);
   });
 
+  it('shows TextField examples with accessible names, descriptions and errors, and validates in the form', async () => {
+    const user = userEvent.setup();
+    location.hash = '#text-field';
+    render(<Playground />);
+    const named = (name: string | RegExp) => screen.getByRole('textbox', { name }) as HTMLInputElement;
+    expect(['Size sm', 'Size md', 'Size lg'].map((n) => named(n).dataset.size)).toEqual(['sm', 'md', 'lg']);
+    expect(screen.getByRole('textbox', { name: 'With a description', description: 'Shown under the field.' })).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: 'Invalid', description: /Enter a valid value\./ }).getAttribute('aria-invalid')).toBe('true');
+    await user.type(named('Display name'), ' L');
+    expect(screen.getByTestId('echo').textContent).toBe('value: Ada L');
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(screen.getByTestId('sent').textContent).toBe('not submitted'); // required fields are empty
+    await user.type(named('Full name'), 'Grace');
+    await user.type(screen.getByRole('textbox', { name: 'Email' }), 'grace@example.test');
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(screen.getByTestId('sent').textContent).toBe('submitted {"name":"Grace","email":"grace@example.test"}');
+    await user.selectOptions(screen.getByRole('combobox'), 'demo-cool');
+    expect(layer().dataset.cinTheme).toBe('demo-cool');
+  });
+
   it('section ids are unique and never collide with the lab hash', () => {
     const ids = sections.map((s) => s.id);
     expect(new Set(ids).size).toBe(ids.length);

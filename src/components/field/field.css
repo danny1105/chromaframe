@@ -1,0 +1,17 @@
+@layer cin.components {
+  .cin-field__label {
+    color: var(--cin-color-text-primary);
+    font-family: var(--cin-font-family-body);
+    font-size: var(--cin-text-sm);
+    font-weight: var(--cin-weight-medium);
+    line-height: var(--cin-leading-tight);
+  }
+  /* The error and the required marker use the danger text, which the contract guarantees on every surface. */
+  .cin-field__required { color: var(--cin-color-status-danger-text); }
+  .cin-field__error {
+    color: var(--cin-color-status-danger-text);
+    font-family: var(--cin-font-family-body);
+    font-size: var(--cin-text-sm);
+    line-height: var(--cin-leading-normal);
+  }
+}

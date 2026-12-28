@@ -105,3 +105,8 @@ test('the Input disabled look also applies to a natively disabled input (a disab
   assert.match(css, /\.cin-input\[data-disabled\],\s*\.cin-input:disabled \{/);
   assert.match(css, /\.cin-input\[data-disabled\]::placeholder,\s*\.cin-input:disabled::placeholder/);
 });
+
+test('the shared field parts stay internal: the package entry does not export them', () => {
+  const entry = read('src/index.ts');
+  assert.ok(!/FieldLabel|FieldMessages|components\/field\//.test(entry));
+});

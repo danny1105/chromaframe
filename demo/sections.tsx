@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Button, CinemaProvider, Heading, Input, Text, useCinema, type Mode } from '../src/index.js';
+import { Button, CinemaProvider, Heading, Input, Text, TextField, useCinema, type Mode } from '../src/index.js';
 import { playgroundThemes } from './themes.js';
 
 // One entry per playground section. Component PRs add theirs here, using only the public entry point.
@@ -181,10 +181,51 @@ function Inputs() {
   );
 }
 
+function TextFields() {
+  const [name, setName] = useState('Ada');
+  const [sent, setSent] = useState('');
+  return (
+    <>
+      <section className="pg-panel">
+        <Heading level={2} size="lg">Sizes</Heading>
+        <div className="pg-row">{(['sm', 'md', 'lg'] as const).map((size) => <TextField key={size} size={size} label={`Size ${size}`} placeholder="Placeholder" />)}</div>
+      </section>
+      <section className="pg-panel">
+        <Heading level={2} size="lg">Description, states and errors</Heading>
+        <div className="pg-row">
+          <TextField label="With a description" description="Shown under the field." />
+          <TextField label="Required" isRequired description="A marker shows it is required." />
+          <TextField label="Read-only" isReadOnly defaultValue="Read-only value" />
+          <TextField label="Disabled" isDisabled defaultValue="Disabled value" />
+          <TextField label="Invalid" isInvalid defaultValue="Not valid" description="Hint text" errorMessage="Enter a valid value." />
+        </div>
+      </section>
+      <section className="pg-panel">
+        <Heading level={2} size="lg">Controlled</Heading>
+        <div className="pg-row">
+          <TextField label="Display name" value={name} onChange={setName} />
+          <Text data-testid="echo">value: {name}</Text>
+        </div>
+      </section>
+      <section className="pg-panel">
+        <Heading level={2} size="lg">Validation in a form</Heading>
+        <form className="pg-row" onSubmit={(e) => { e.preventDefault(); setSent(JSON.stringify(Object.fromEntries(new FormData(e.currentTarget)))); }}>
+          <TextField label="Full name" name="name" isRequired />
+          <TextField label="Email" name="email" type="email" isRequired description="Must contain an @." validate={(v) => (v.includes('@') ? null : 'Enter an email address.')} errorMessage={({ validationErrors }) => validationErrors.join(' ')} />
+          <Button type="submit">Submit</Button>
+          <Button type="reset" variant="neutral">Reset</Button>
+          <Text data-testid="sent">{sent ? `submitted ${sent}` : 'not submitted'}</Text>
+        </form>
+      </section>
+    </>
+  );
+}
+
 export const sections: readonly Section[] = [
   { id: 'tokens', title: 'Theme and tokens', render: () => <Tokens /> },
   { id: 'typography', title: 'Typography', render: () => <Typography /> },
   { id: 'button', title: 'Button', render: () => <Buttons /> },
   { id: 'input', title: 'Input', render: () => <Inputs /> },
+  { id: 'text-field', title: 'TextField', render: () => <TextFields /> },
   { id: 'scopes', title: 'Nested scopes and modes', render: () => <Scopes /> },
 ];
