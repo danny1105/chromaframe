@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Button, CinemaProvider, Heading, Input, Text, TextField, Tooltip, TooltipTrigger, useCinema, type Mode } from '../src/index.js';
+import { Button, CinemaProvider, Dialog, DialogTrigger, Heading, Input, Text, TextField, Tooltip, TooltipTrigger, useCinema, type Mode } from '../src/index.js';
 import { playgroundThemes } from './themes.js';
 
 // One entry per playground section. Component PRs add theirs here, using only the public entry point.
@@ -56,6 +56,66 @@ function Panel({ title }: { title: string }) {
         <button key={m} type="button" onClick={() => setMode(m)}>{`mode: ${m}`}</button>
       ))}
     </section>
+  );
+}
+
+function Dialogs() {
+  const [open, setOpen] = useState(false);
+  const [result, setResult] = useState('no action yet');
+  return (
+    <>
+      <section className="pg-panel">
+        <Heading level={2} size="lg">Basic and dismissal</Heading>
+        <div className="pg-row">
+          <DialogTrigger><Button>Basic</Button><Dialog title="Basic dialog" description="Escape or Close dismisses it. Focus returns to the button.">{({ close }) => <Button variant="neutral" onPress={close}>Close</Button>}</Dialog></DialogTrigger>
+          <DialogTrigger><Button variant="neutral">Click outside closes</Button><Dialog title="Dismissable" isDismissable><Button slot="close" variant="neutral">Close</Button></Dialog></DialogTrigger>
+          <DialogTrigger><Button variant="neutral">Escape disabled</Button><Dialog title="Must choose" isKeyboardDismissDisabled description="Escape does nothing here; use a button."><Button slot="close">Understood</Button></Dialog></DialogTrigger>
+        </div>
+      </section>
+      <section className="pg-panel">
+        <Heading level={2} size="lg">Controlled</Heading>
+        <div className="pg-row">
+          <Button onPress={() => setOpen(true)}>Open from state</Button>
+          <Dialog title="Controlled" isOpen={open} onOpenChange={setOpen}><Button slot="close">Done</Button></Dialog>
+          <Text variant="secondary" size="sm" data-testid="dialog-state">{open ? 'state: open' : 'state: closed'}</Text>
+        </div>
+      </section>
+      <section className="pg-panel">
+        <Heading level={2} size="lg">Destructive confirmation and a form</Heading>
+        <div className="pg-row">
+          <DialogTrigger>
+            <Button variant="danger">Delete project</Button>
+            <Dialog title="Delete project" description="This removes the project for everyone.">
+              {({ close }) => (
+                <div className="pg-row"><Button variant="neutral" onPress={close}>Keep it</Button><Button variant="danger" onPress={() => { setResult('deleted'); close(); }}>Delete</Button></div>
+              )}
+            </Dialog>
+          </DialogTrigger>
+          <DialogTrigger>
+            <Button variant="neutral">Rename</Button>
+            <Dialog title="Rename project">
+              {({ close }) => (
+                <form onSubmit={(e) => { e.preventDefault(); setResult(`saved ${new FormData(e.currentTarget).get('name')}`); close(); }}>
+                  <TextField label="Project name" name="name" isRequired description="Shown in the sidebar." />
+                  <div className="pg-row"><Button type="submit">Save</Button></div>
+                </form>
+              )}
+            </Dialog>
+          </DialogTrigger>
+          <Text variant="secondary" size="sm" data-testid="dialog-result">{result}</Text>
+        </div>
+      </section>
+      <section className="pg-panel">
+        <Heading level={2} size="lg">Long content</Heading>
+        <DialogTrigger>
+          <Button variant="neutral">Long content</Button>
+          <Dialog title="Terms" description="The panel scrolls; the buttons stay reachable.">
+            {Array.from({ length: 30 }, (_, i) => <Text key={i} elementType="p">{`Paragraph ${i + 1}: a longer sentence that wraps on narrow screens and keeps the dialog readable.`}</Text>)}
+            <Button slot="close">Accept</Button>
+          </Dialog>
+        </DialogTrigger>
+      </section>
+    </>
   );
 }
 
@@ -268,6 +328,7 @@ export const sections: readonly Section[] = [
   { id: 'button', title: 'Button', render: () => <Buttons /> },
   { id: 'input', title: 'Input', render: () => <Inputs /> },
   { id: 'text-field', title: 'TextField', render: () => <TextFields /> },
+  { id: 'dialog', title: 'Dialog', render: () => <Dialogs /> },
   { id: 'tooltip', title: 'Tooltip', render: () => <Tooltips /> },
   { id: 'scopes', title: 'Nested scopes and modes', render: () => <Scopes /> },
 ];

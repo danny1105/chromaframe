@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Playground } from '../demo/playground.js';
@@ -194,6 +194,31 @@ describe('Tooltip playground', () => {
     await user.tab({ shift: true });
     await user.tab();
     expect(screen.getByRole('button', { name: 'Settings', description: 'Open settings' })).toBeTruthy();
+  });
+});
+
+describe('Dialog playground', () => {
+  it('opens dialogs with titles and descriptions, controls one from state, and confirms and submits using only the public API', async () => {
+    const user = userEvent.setup();
+    location.hash = '#dialog';
+    render(<Playground />);
+    await user.click(screen.getByRole('button', { name: 'Basic' }));
+    expect(await screen.findByRole('dialog', { name: 'Basic dialog', description: /Escape or Close/ })).toBeTruthy();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(screen.getByRole('button', { name: 'Open from state' }));
+    expect([(await screen.findByRole('dialog', { name: 'Controlled' })) !== null, screen.getByTestId('dialog-state').textContent]).toEqual([true, 'state: open']);
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(screen.getByTestId('dialog-state').textContent).toBe('state: closed'));
+    await user.click(screen.getByRole('button', { name: 'Delete project' }));
+    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(screen.getByTestId('dialog-result').textContent).toBe('deleted'));
+    await user.click(screen.getByRole('button', { name: 'Rename' }));
+    await user.click(await screen.findByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('dialog', { name: 'Rename project' })).toBeTruthy(); // the required field blocks the submit
+    await user.type(screen.getByRole('textbox', { name: /Project name/ }), 'Apollo');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.getByTestId('dialog-result').textContent).toBe('saved Apollo'));
   });
 });
 

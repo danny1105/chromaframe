@@ -1,0 +1,52 @@
+@layer cin.components {
+  .cin-dialog-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: var(--cin-z-modal);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--cin-space-4);
+    background: var(--cin-color-overlay-scrim);
+  }
+
+  .cin-dialog-overlay[data-entering] { animation: cin-dialog-fade 150ms ease-out; }
+  .cin-dialog-overlay[data-exiting] { animation: cin-dialog-fade 100ms ease-in reverse; }
+
+  .cin-dialog-modal {
+    box-sizing: border-box;
+    display: flex;
+    width: 100%;
+    max-width: 32rem;
+    max-height: 100%;
+  }
+
+  .cin-dialog {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: var(--cin-space-3);
+    width: 100%;
+    overflow: auto;
+    padding: var(--cin-space-6);
+    border: var(--cin-border-width) solid var(--cin-color-border-strong);
+    border-radius: var(--cin-radius-container);
+    background: var(--cin-color-surface-overlay);
+    box-shadow: var(--cin-shadow-overlay);
+    color: var(--cin-color-text-primary);
+    font-family: var(--cin-font-family-body);
+    overflow-wrap: anywhere;
+    outline: none;
+  }
+
+  .cin-dialog__title,
+  .cin-dialog__description {
+    margin: 0;
+  }
+
+  @keyframes cin-dialog-fade { from { opacity: 0; } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cin-dialog-overlay[data-entering], .cin-dialog-overlay[data-exiting] { animation: none; }
+  }
+}
