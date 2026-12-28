@@ -139,6 +139,7 @@ describe('playground shell', () => {
     render(<Playground />);
     const named = (name: string) => screen.getByRole('textbox', { name }) as HTMLInputElement;
     expect(['Size sm', 'Size md', 'Size lg'].map((n) => named(n).dataset.size)).toEqual(['sm', 'md', 'lg']);
+    expect(named('In a disabled fieldset').matches(':disabled')).toBe(true);
     expect([named('Required').required, named('Read-only').readOnly, named('Disabled').disabled, named('Invalid').getAttribute('aria-invalid')]).toEqual([true, true, true, 'true']);
     expect(screen.getAllByRole('textbox').every((el) => el.className.startsWith('cin-input'))).toBe(true);
     await user.type(named('Name'), ' L');
@@ -149,7 +150,7 @@ describe('playground shell', () => {
     await user.click(screen.getByRole('button', { name: 'Reset' }));
     expect(named('Title').value).toBe('Draft');
     await user.selectOptions(screen.getByRole('combobox'), 'demo-cool');
-    expect([layer().dataset.cinTheme, screen.getAllByRole('textbox').length]).toEqual(['demo-cool', 11]);
+    expect([layer().dataset.cinTheme, screen.getAllByRole('textbox').length]).toEqual(['demo-cool', 12]);
   });
 
   it('section ids are unique and never collide with the lab hash', () => {

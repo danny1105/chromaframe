@@ -11,6 +11,7 @@ body { margin: 0; }
 .pg-swatches li { display: grid; gap: 2px; }
 .pg-swatch { height: 40px; border: 1px solid var(--cin-color-border-default); border-radius: var(--cin-radius-control); }
 .pg-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; }
+.pg-fieldset { margin: 0; padding: 0; border: 0; }
 .pg-field { display: grid; gap: 4px; }
 .pg-panel { padding: 16px; border: 1px solid var(--cin-color-border-default); border-radius: var(--cin-radius-container); }
 .pg-nested { margin-top: 16px; padding: 16px; border-radius: var(--cin-radius-container); }

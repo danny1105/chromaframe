@@ -23,11 +23,14 @@
     outline: var(--cin-focus-ring-width) solid var(--cin-color-focus-ring);
     outline-offset: 2px;
   }
-  .cin-input[data-disabled] {
+  /* :disabled as well as data-disabled: inside a disabled fieldset the input is natively disabled but React Aria does not set data-disabled. */
+  .cin-input[data-disabled],
+  .cin-input:disabled {
     background: var(--cin-color-surface-disabled);
     border-color: var(--cin-color-border-default);
     color: var(--cin-color-text-disabled);
     cursor: not-allowed;
   }
-  .cin-input[data-disabled]::placeholder { color: var(--cin-color-text-disabled); }
+  .cin-input[data-disabled]::placeholder,
+  .cin-input:disabled::placeholder { color: var(--cin-color-text-disabled); }
 }

@@ -14,7 +14,7 @@ export interface InputProps extends Omit<AriaInputProps, 'size'> {
  * Mark it invalid with `aria-invalid`. Use `TextField` for a label, description and error message.
  */
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input({ size = 'md', className, ...props }, ref) {
-  const inherited = useSlottedContext(InputContext)?.className;
+  const inherited = useSlottedContext(InputContext, props.slot)?.className;
   const classes = withClass('cin-input', className ?? (typeof inherited === 'function' ? inherited : undefined));
   return <AriaInput {...props} ref={ref} className={classes} data-size={size} />;
 });

@@ -100,6 +100,13 @@ describe('Input', () => {
       expect([box().required, document.querySelector('form')!.checkValidity()]).toEqual([true, false]);
     });
 
+    it('inside a disabled fieldset it is natively disabled although React Aria sets no data-disabled', async () => {
+      const user = userEvent.setup();
+      render(<fieldset disabled><Input aria-label="Name" defaultValue="x" /></fieldset>);
+      await user.type(box(), 'y');
+      expect([box().matches(':disabled'), box().hasAttribute('data-disabled'), box().value]).toEqual([true, false, 'x']);
+    });
+
     it('invalid: aria-invalid sets the accessible state and the styling attribute', () => {
       const { rerender } = render(<Input aria-label="Name" />);
       expect([box().getAttribute('aria-invalid'), box().hasAttribute('data-invalid')]).toEqual([null, false]);
@@ -185,6 +192,16 @@ describe('Input', () => {
       inContext({ onChange: fromContext, ref: contextRef }, <Input aria-label="Name" ref={ownRef} onChange={explicit} />);
       await user.type(box(), 'a');
       expect([fromContext.mock.calls.length, explicit.mock.calls.length, contextRef.current, ownRef.current]).toEqual([1, 1, box(), box()]);
+    });
+
+    it('resolves a named slot from InputContext through the slot prop, with its class, handler and ref', async () => {
+      const user = userEvent.setup();
+      const onFirst = vi.fn();
+      const firstRef = createRef<HTMLInputElement>();
+      inContext({ slots: { first: { className: 'one', onChange: onFirst, ref: firstRef }, second: { className: () => 'two' } } }, <><Input aria-label="A" slot="first" /><Input aria-label="B" slot="second" /></>);
+      expect([screen.getByRole('textbox', { name: 'A' }).className, screen.getByRole('textbox', { name: 'B' }).className]).toEqual(['one cin-input', 'cin-input two']);
+      await user.type(screen.getByRole('textbox', { name: 'A' }), 'x');
+      expect([onFirst.mock.calls.length, firstRef.current]).toEqual([1, screen.getByRole('textbox', { name: 'A' })]);
     });
 
     it('takes other contextual props, and an explicit prop wins', () => {

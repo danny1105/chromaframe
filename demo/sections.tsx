@@ -156,9 +156,10 @@ function Inputs() {
           {field('Required', <Input required placeholder="Required" />)}
           {field('Read-only', <Input readOnly defaultValue="Read-only value" />)}
           {field('Disabled', <Input disabled defaultValue="Disabled value" />)}
+          <fieldset disabled className="pg-fieldset">{field('In a disabled fieldset', <Input defaultValue="Disabled by the fieldset" />)}</fieldset>
           {field('Invalid', <Input aria-invalid="true" defaultValue="Not valid" />)}
         </div>
-        <Text variant="secondary" elementType="p">Tab into a field to see the focus ring; hover to see the hover state.</Text>
+        <Text variant="secondary" elementType="p">Tab into a field to see the focus ring.</Text>
       </section>
       <section className="pg-panel">
         <Heading level={2} size="lg">Controlled</Heading>
