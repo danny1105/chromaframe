@@ -1,0 +1,64 @@
+@layer cin.components {
+  .cin-button {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--cin-space-2);
+    min-height: var(--cin-size-control-md);
+    padding: 0 var(--cin-space-4);
+    border: var(--cin-border-width) solid var(--cin-button-border);
+    border-radius: var(--cin-radius-control);
+    background: var(--cin-button-bg);
+    color: var(--cin-button-fg);
+    font-family: var(--cin-font-family-body);
+    font-size: var(--cin-text-md);
+    font-weight: var(--cin-weight-medium);
+    line-height: var(--cin-leading-tight);
+    cursor: pointer;
+    appearance: none;
+  }
+
+  /* Variants only set values; the state rules below read them, so every rule stays at one class plus one attribute. */
+  .cin-button[data-variant='primary'] {
+    --cin-button-bg: var(--cin-color-action-primary-bg);
+    --cin-button-bg-hover: var(--cin-color-action-primary-bg-hover);
+    --cin-button-bg-active: var(--cin-color-action-primary-bg-active);
+    --cin-button-fg: var(--cin-color-text-on-action);
+    --cin-button-border: transparent;
+    --cin-button-border-hover: transparent;
+  }
+  .cin-button[data-variant='neutral'] {
+    --cin-button-bg: var(--cin-color-action-neutral-bg);
+    --cin-button-bg-hover: var(--cin-color-action-neutral-bg-hover);
+    --cin-button-bg-active: var(--cin-color-action-neutral-bg-active);
+    --cin-button-fg: var(--cin-color-text-primary);
+    --cin-button-border: var(--cin-color-border-default);
+    --cin-button-border-hover: var(--cin-color-border-strong);
+  }
+  /* Danger is an outline, never a filled red. Its text pairs are guaranteed on page, raised and field surfaces, so it never gets another fill. */
+  .cin-button[data-variant='danger'] {
+    --cin-button-bg: transparent;
+    --cin-button-bg-hover: transparent;
+    --cin-button-bg-active: var(--cin-color-surface-field);
+    --cin-button-fg: var(--cin-color-status-danger-text);
+    --cin-button-border: var(--cin-color-status-danger-border);
+    --cin-button-border-hover: var(--cin-color-status-danger-text);
+  }
+
+  .cin-button[data-size='sm'] { min-height: var(--cin-size-control-sm); padding: 0 var(--cin-space-3); font-size: var(--cin-text-sm); }
+  .cin-button[data-size='lg'] { min-height: var(--cin-size-control-lg); padding: 0 var(--cin-space-5); font-size: var(--cin-text-lg); }
+
+  .cin-button[data-hovered] { background: var(--cin-button-bg-hover); border-color: var(--cin-button-border-hover); }
+  .cin-button[data-pressed] { background: var(--cin-button-bg-active); border-color: var(--cin-button-border-hover); }
+  .cin-button[data-focus-visible] {
+    outline: var(--cin-focus-ring-width) solid var(--cin-color-focus-ring);
+    outline-offset: 2px;
+  }
+  .cin-button[data-disabled] {
+    background: var(--cin-color-surface-disabled);
+    border-color: var(--cin-color-border-default);
+    color: var(--cin-color-text-disabled);
+    cursor: not-allowed;
+  }
+}

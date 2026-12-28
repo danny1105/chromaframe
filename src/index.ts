@@ -5,3 +5,4 @@ export type { Mode, ThemeManifest } from './runtime/manifest.js';
 export { pitlane } from './manifests/pitlane.js';
 export { Text, type TextProps } from './components/text/index.js';
 export { Heading, type HeadingProps } from './components/heading/index.js';
+export { Button, type ButtonProps } from './components/button/index.js';

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { CinemaProvider, Heading, Text, useCinema, type Mode } from '../src/index.js';
+import { Button, CinemaProvider, Heading, Text, useCinema, type Mode } from '../src/index.js';
 import { playgroundThemes } from './themes.js';
 
 // One entry per playground section. Component PRs add theirs here, using only the public entry point.
@@ -90,8 +90,55 @@ function Typography() {
   );
 }
 
+function Buttons() {
+  const variants = ['primary', 'neutral', 'danger'] as const;
+  const [presses, setPresses] = useState(0);
+  const [submits, setSubmits] = useState(0);
+  const [off, setOff] = useState(false);
+  return (
+    <>
+      <section className="pg-panel">
+        <Heading level={2} size="lg">Variants and sizes</Heading>
+        {(['sm', 'md', 'lg'] as const).map((size) => (
+          <div key={size} className="pg-row">{variants.map((variant) => <Button key={variant} variant={variant} size={size}>{`${variant} ${size}`}</Button>)}</div>
+        ))}
+      </section>
+      <section className="pg-panel">
+        <Heading level={2} size="lg">Disabled</Heading>
+        <div className="pg-row">{variants.map((variant) => <Button key={variant} variant={variant} isDisabled>{`${variant} disabled`}</Button>)}</div>
+      </section>
+      <section className="pg-panel">
+        <Heading level={2} size="lg">Interaction states</Heading>
+        <Text variant="secondary" elementType="p">Hover, press with the mouse or with Enter and Space, and Tab to show the focus ring on these live buttons.</Text>
+        <div className="pg-row">
+          {variants.map((variant) => <Button key={variant} variant={variant} isDisabled={off} onPress={() => setPresses((n) => n + 1)}>{variant}</Button>)}
+          <label><input type="checkbox" checked={off} onChange={(e) => setOff(e.target.checked)} /> disable these</label>
+          <Text data-testid="presses">pressed {presses} times</Text>
+        </div>
+      </section>
+      <section className="pg-panel">
+        <Heading level={2} size="lg">Safe and destructive</Heading>
+        <div className="pg-row">
+          <Button>Save changes</Button>
+          <Button variant="neutral">Cancel</Button>
+          <Button variant="danger">Discard changes</Button>
+        </div>
+      </section>
+      <section className="pg-panel">
+        <Heading level={2} size="lg">In a form</Heading>
+        <form className="pg-row" onSubmit={(e) => { e.preventDefault(); setSubmits((n) => n + 1); }}>
+          <Button type="submit">Submit</Button>
+          <Button type="reset" variant="neutral">Reset</Button>
+          <Text data-testid="submits">submitted {submits} times</Text>
+        </form>
+      </section>
+    </>
+  );
+}
+
 export const sections: readonly Section[] = [
   { id: 'tokens', title: 'Theme and tokens', render: () => <Tokens /> },
   { id: 'typography', title: 'Typography', render: () => <Typography /> },
+  { id: 'button', title: 'Button', render: () => <Buttons /> },
   { id: 'scopes', title: 'Nested scopes and modes', render: () => <Scopes /> },
 ];

@@ -115,6 +115,24 @@ describe('playground shell', () => {
     expect([h1.className, h1.tagName, screen.getByText('Secondary text, for supporting detail.').dataset.variant]).toEqual(['cin-heading', 'H1', 'secondary']);
   });
 
+  it('shows every Button variant and size, works live, and keeps them through a theme switch', async () => {
+    const user = userEvent.setup();
+    location.hash = '#button';
+    render(<Playground />);
+    const combos = (name: RegExp) => screen.getAllByRole('button', { name }).map((b) => `${b.dataset.variant}/${b.dataset.size}`).sort();
+    expect(combos(/^(primary|neutral|danger) (sm|md|lg)$/)).toEqual(['danger/lg', 'danger/md', 'danger/sm', 'neutral/lg', 'neutral/md', 'neutral/sm', 'primary/lg', 'primary/md', 'primary/sm']);
+    expect(screen.getAllByRole('button', { name: /disabled$/ }).every((b) => (b as HTMLButtonElement).disabled)).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'primary' }));
+    expect(screen.getByTestId('presses').textContent).toBe('pressed 1 times');
+    await user.click(screen.getByRole('checkbox', { name: /disable these/ }));
+    expect((screen.getByRole('button', { name: 'primary' }) as HTMLButtonElement).disabled).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(screen.getByTestId('submits').textContent).toBe('submitted 1 times');
+    await user.selectOptions(screen.getByRole('combobox'), 'demo-cool');
+    expect([layer().dataset.cinTheme, screen.getAllByRole('button', { name: /^(primary|neutral|danger) (sm|md|lg)$/ }).length]).toEqual(['demo-cool', 9]);
+    expect(screen.getByRole('button', { name: 'Discard changes' }).dataset.variant).toBe('danger');
+  });
+
   it('section ids are unique and never collide with the lab hash', () => {
     const ids = sections.map((s) => s.id);
     expect(new Set(ids).size).toBe(ids.length);
