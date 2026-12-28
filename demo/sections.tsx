@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Button, CinemaProvider, Dialog, DialogTrigger, Heading, Input, Text, TextField, Tooltip, TooltipTrigger, useCinema, type Mode } from '../src/index.js';
+import { Button, CinemaProvider, Dialog, DialogTrigger, Heading, Input, Select, SelectItem, Text, TextField, Tooltip, TooltipTrigger, useCinema, type Mode } from '../src/index.js';
 import { playgroundThemes } from './themes.js';
 
 // One entry per playground section. Component PRs add theirs here, using only the public entry point.
@@ -340,12 +340,26 @@ function TextFields() {
   );
 }
 
+function Selects() {
+  return (
+    <section className="pg-panel">
+      <Heading level={2} size="lg">Sizes</Heading>
+      <div className="pg-row">
+        {(['sm', 'md', 'lg'] as const).map((size) => (
+          <Select key={size} size={size} aria-label={`Size ${size}`} placeholder={`Size ${size}`}><SelectItem id="a">Alpha</SelectItem><SelectItem id="b">Bravo</SelectItem></Select>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export const sections: readonly Section[] = [
   { id: 'tokens', title: 'Theme and tokens', render: () => <Tokens /> },
   { id: 'typography', title: 'Typography', render: () => <Typography /> },
   { id: 'button', title: 'Button', render: () => <Buttons /> },
   { id: 'input', title: 'Input', render: () => <Inputs /> },
   { id: 'text-field', title: 'TextField', render: () => <TextFields /> },
+  { id: 'select', title: 'Select', render: () => <Selects /> },
   { id: 'dialog', title: 'Dialog', render: () => <Dialogs /> },
   { id: 'tooltip', title: 'Tooltip', render: () => <Tooltips /> },
   { id: 'scopes', title: 'Nested scopes and modes', render: () => <Scopes /> },

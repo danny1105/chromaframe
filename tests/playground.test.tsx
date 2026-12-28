@@ -236,3 +236,12 @@ describe('Dialog integration playground', () => {
   });
 });
 
+
+describe('Select playground', () => {
+  it('shows three sizes of select, using only the public API', async () => {
+    location.hash = '#select';
+    render(<Playground />);
+    await userEvent.setup().click(screen.getByRole('button', { name: /Size lg/ }));
+    expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual(['Alpha', 'Bravo']);
+  });
+});
