@@ -1,0 +1,77 @@
+@layer cin.components {
+  .cin-select { display: inline-flex; flex-direction: column; }
+
+  .cin-select__trigger {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--cin-space-2);
+    min-width: 12rem;
+    min-height: var(--cin-size-control-md);
+    padding: 0 var(--cin-space-3);
+    /* border-strong is the contract's component boundary (>= 3:1 on every surface), as for Input. */
+    border: var(--cin-border-width) solid var(--cin-color-border-strong);
+    border-radius: var(--cin-radius-control);
+    background: var(--cin-color-surface-field);
+    color: var(--cin-color-text-primary);
+    font-family: var(--cin-font-family-body);
+    font-size: var(--cin-text-md);
+    line-height: var(--cin-leading-normal);
+    text-align: start;
+    cursor: default;
+  }
+  .cin-select__trigger[data-size='sm'] { min-height: var(--cin-size-control-sm); padding: 0 var(--cin-space-2); font-size: var(--cin-text-sm); }
+  .cin-select__trigger[data-size='lg'] { min-height: var(--cin-size-control-lg); padding: 0 var(--cin-space-4); font-size: var(--cin-text-lg); }
+  .cin-select__trigger[data-focus-visible] {
+    outline: var(--cin-focus-ring-width) solid var(--cin-color-focus-ring);
+    outline-offset: 2px;
+  }
+  /* :disabled as well as data-disabled, as for Input: a disabled fieldset disables the button without data-disabled. */
+  .cin-select__trigger[data-disabled],
+  .cin-select__trigger:disabled {
+    background: var(--cin-color-surface-disabled);
+    border-color: var(--cin-color-border-default);
+    color: var(--cin-color-text-disabled);
+    cursor: not-allowed;
+  }
+
+  .cin-select__value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cin-select__value[data-placeholder] { color: var(--cin-color-text-secondary); }
+  .cin-select__trigger[data-disabled] .cin-select__value[data-placeholder],
+  .cin-select__trigger:disabled .cin-select__value[data-placeholder] { color: var(--cin-color-text-disabled); }
+  .cin-select__chevron { flex: none; width: 0.75em; height: 0.5em; }
+
+  /* React Aria sets the popover's inline z-index (above the modal layer, below tooltips). */
+  .cin-select__popover {
+    box-sizing: border-box;
+    min-width: var(--trigger-width);
+    overflow: auto;
+    border: var(--cin-border-width) solid var(--cin-color-border-strong);
+    border-radius: var(--cin-radius-container);
+    background: var(--cin-color-surface-overlay);
+    color: var(--cin-color-text-primary);
+    box-shadow: var(--cin-shadow-overlay);
+    font-family: var(--cin-font-family-body);
+    font-size: var(--cin-text-md);
+  }
+  .cin-select__list { padding: var(--cin-space-1) 0; outline: none; }
+
+  .cin-select-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--cin-space-3);
+    padding: var(--cin-space-2) var(--cin-space-3);
+    outline: none;
+    cursor: default;
+  }
+  .cin-select-item[data-focused] { background: var(--cin-color-item-hover-bg); }
+  .cin-select-item[data-selected] { background: var(--cin-color-item-selected-bg); }
+  .cin-select-item[data-selected]::after { content: '✓' / ''; }
+  .cin-select-item[data-focus-visible] {
+    outline: var(--cin-focus-ring-width) solid var(--cin-color-focus-ring);
+    outline-offset: calc(var(--cin-focus-ring-width) * -1);
+  }
+  .cin-select-item[data-disabled] { color: var(--cin-color-text-disabled); cursor: not-allowed; }
+}

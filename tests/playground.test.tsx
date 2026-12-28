@@ -236,3 +236,18 @@ describe('Dialog integration playground', () => {
   });
 });
 
+
+describe('Select playground', () => {
+  it('has a controlled select, a clear button, dynamic items, using only the public API', async () => {
+    const user = userEvent.setup();
+    location.hash = '#select';
+    render(<Playground />);
+    expect(screen.getByTestId('select-echo').textContent).toBe('value pit');
+    await user.click(screen.getByRole('button', { name: /Pit stop/ }));
+    await user.click(await screen.findByRole('option', { name: 'Garage' }));
+    await waitFor(() => expect(screen.getByTestId('select-echo').textContent).toBe('value garage'));
+    await user.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(screen.getByTestId('select-echo').textContent).toBe('no value');
+    expect(screen.getByRole('button', { name: /Fruit from items/ }).textContent).toContain('Pear');
+  });
+});
