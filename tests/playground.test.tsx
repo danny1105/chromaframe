@@ -133,6 +133,26 @@ describe('playground shell', () => {
     expect(screen.getByRole('button', { name: 'Discard changes' }).dataset.variant).toBe('danger');
   });
 
+  it('shows every Input size and state with an accessible name, and the examples work', async () => {
+    const user = userEvent.setup();
+    location.hash = '#input';
+    render(<Playground />);
+    const named = (name: string) => screen.getByRole('textbox', { name }) as HTMLInputElement;
+    expect(['Size sm', 'Size md', 'Size lg'].map((n) => named(n).dataset.size)).toEqual(['sm', 'md', 'lg']);
+    expect(named('In a disabled fieldset').matches(':disabled')).toBe(true);
+    expect([named('Required').required, named('Read-only').readOnly, named('Disabled').disabled, named('Invalid').getAttribute('aria-invalid')]).toEqual([true, true, true, 'true']);
+    expect(screen.getAllByRole('textbox').every((el) => el.className.startsWith('cin-input'))).toBe(true);
+    await user.type(named('Name'), ' L');
+    expect(screen.getByTestId('echo').textContent).toBe('value: Ada L');
+    await user.type(named('Title'), ' 2');
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(screen.getByTestId('sent').textContent).toBe('submitted {"title":"Draft 2"}');
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(named('Title').value).toBe('Draft');
+    await user.selectOptions(screen.getByRole('combobox'), 'demo-cool');
+    expect([layer().dataset.cinTheme, screen.getAllByRole('textbox').length]).toEqual(['demo-cool', 12]);
+  });
+
   it('section ids are unique and never collide with the lab hash', () => {
     const ids = sections.map((s) => s.id);
     expect(new Set(ids).size).toBe(ids.length);

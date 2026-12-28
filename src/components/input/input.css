@@ -1,0 +1,36 @@
+@layer cin.components {
+  .cin-input {
+    box-sizing: border-box;
+    min-height: var(--cin-size-control-md);
+    padding: 0 var(--cin-space-3);
+    /* border-strong is the contract's component boundary: at least 3:1 on page, raised, overlay and field. border-default is not. */
+    border: var(--cin-border-width) solid var(--cin-color-border-strong);
+    border-radius: var(--cin-radius-control);
+    background: var(--cin-color-surface-field);
+    color: var(--cin-color-text-primary);
+    font-family: var(--cin-font-family-body);
+    font-size: var(--cin-text-md);
+    line-height: var(--cin-leading-normal);
+  }
+  .cin-input::placeholder { color: var(--cin-color-text-secondary); opacity: 1; }
+
+  .cin-input[data-size='sm'] { min-height: var(--cin-size-control-sm); padding: 0 var(--cin-space-2); font-size: var(--cin-text-sm); }
+  .cin-input[data-size='lg'] { min-height: var(--cin-size-control-lg); padding: 0 var(--cin-space-4); font-size: var(--cin-text-lg); }
+
+  .cin-input[readonly] { border-style: dashed; background: transparent; }
+  .cin-input[data-invalid] { border-color: var(--cin-color-status-danger-border); }
+  .cin-input[data-focus-visible] {
+    outline: var(--cin-focus-ring-width) solid var(--cin-color-focus-ring);
+    outline-offset: 2px;
+  }
+  /* :disabled as well as data-disabled: inside a disabled fieldset the input is natively disabled but React Aria does not set data-disabled. */
+  .cin-input[data-disabled],
+  .cin-input:disabled {
+    background: var(--cin-color-surface-disabled);
+    border-color: var(--cin-color-border-default);
+    color: var(--cin-color-text-disabled);
+    cursor: not-allowed;
+  }
+  .cin-input[data-disabled]::placeholder,
+  .cin-input:disabled::placeholder { color: var(--cin-color-text-disabled); }
+}

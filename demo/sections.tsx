@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Button, CinemaProvider, Heading, Text, useCinema, type Mode } from '../src/index.js';
+import { Button, CinemaProvider, Heading, Input, Text, useCinema, type Mode } from '../src/index.js';
 import { playgroundThemes } from './themes.js';
 
 // One entry per playground section. Component PRs add theirs here, using only the public entry point.
@@ -136,9 +136,55 @@ function Buttons() {
   );
 }
 
+function Inputs() {
+  const [name, setName] = useState('Ada');
+  const [sent, setSent] = useState('');
+  const field = (label: string, input: ReactNode) => <label className="pg-field"><Text size="sm" variant="secondary">{label}</Text>{input}</label>;
+  return (
+    <>
+      <section className="pg-panel">
+        <Heading level={2} size="lg">Sizes</Heading>
+        <div className="pg-row">
+          {(['sm', 'md', 'lg'] as const).map((size) => <span key={size}>{field(`Size ${size}`, <Input size={size} placeholder="Placeholder" />)}</span>)}
+        </div>
+      </section>
+      <section className="pg-panel">
+        <Heading level={2} size="lg">States</Heading>
+        <div className="pg-row">
+          {field('Default', <Input placeholder="Placeholder text" />)}
+          {field('With a value', <Input defaultValue="Ada Lovelace" />)}
+          {field('Required', <Input required placeholder="Required" />)}
+          {field('Read-only', <Input readOnly defaultValue="Read-only value" />)}
+          {field('Disabled', <Input disabled defaultValue="Disabled value" />)}
+          <fieldset disabled className="pg-fieldset">{field('In a disabled fieldset', <Input defaultValue="Disabled by the fieldset" />)}</fieldset>
+          {field('Invalid', <Input aria-invalid="true" defaultValue="Not valid" />)}
+        </div>
+        <Text variant="secondary" elementType="p">Tab into a field to see the focus ring.</Text>
+      </section>
+      <section className="pg-panel">
+        <Heading level={2} size="lg">Controlled</Heading>
+        <div className="pg-row">
+          {field('Name', <Input value={name} onChange={(e) => setName(e.target.value)} />)}
+          <Text data-testid="echo">value: {name}</Text>
+        </div>
+      </section>
+      <section className="pg-panel">
+        <Heading level={2} size="lg">In a form</Heading>
+        <form className="pg-row" onSubmit={(e) => { e.preventDefault(); setSent(JSON.stringify(Object.fromEntries(new FormData(e.currentTarget)))); }}>
+          {field('Title', <Input name="title" defaultValue="Draft" />)}
+          <Button type="submit">Submit</Button>
+          <Button type="reset" variant="neutral">Reset</Button>
+          <Text data-testid="sent">{sent ? `submitted ${sent}` : 'not submitted'}</Text>
+        </form>
+      </section>
+    </>
+  );
+}
+
 export const sections: readonly Section[] = [
   { id: 'tokens', title: 'Theme and tokens', render: () => <Tokens /> },
   { id: 'typography', title: 'Typography', render: () => <Typography /> },
   { id: 'button', title: 'Button', render: () => <Buttons /> },
+  { id: 'input', title: 'Input', render: () => <Inputs /> },
   { id: 'scopes', title: 'Nested scopes and modes', render: () => <Scopes /> },
 ];

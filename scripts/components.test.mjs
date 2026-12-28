@@ -93,3 +93,15 @@ test('the README usage example imports only things the package exports', () => {
     for (const name of (names ?? '').split(',').map((n) => n.trim()).filter(Boolean)) assert.match(entry, new RegExp(`\\b${name}\\b`), `${name} is not exported from src/index.ts`);
   }
 });
+
+test('the Input boundary is border-strong and the placeholder is text-secondary at full opacity', () => {
+  const css = read('src/components/input/input.css');
+  assert.match(css, /\.cin-input \{[^}]*border: var\(--cin-border-width\) solid var\(--cin-color-border-strong\);/);
+  assert.match(css, /\.cin-input::placeholder \{ color: var\(--cin-color-text-secondary\); opacity: 1; \}/);
+});
+
+test('the Input disabled look also applies to a natively disabled input (a disabled fieldset sets no data-disabled)', () => {
+  const css = read('src/components/input/input.css');
+  assert.match(css, /\.cin-input\[data-disabled\],\s*\.cin-input:disabled \{/);
+  assert.match(css, /\.cin-input\[data-disabled\]::placeholder,\s*\.cin-input:disabled::placeholder/);
+});
