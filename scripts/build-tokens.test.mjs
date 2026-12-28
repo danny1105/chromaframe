@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { validatePairs } from './lib/contrast.mjs';
+import { contrastProblems, validatePairs } from './lib/contrast.mjs';
 import { validate } from './lib/tokens-css.mjs';
 import { fixtureContract, fixturePairs } from './fixtures/tokens/fixture-contract.mjs';
 import { fixturePair, fixtureSolo } from './fixtures/tokens/fixture-themes.mjs';
@@ -118,4 +118,28 @@ test('real contract and pair matrix: 31 tokens, a satisfiable theme builds, and 
   const r = cli(workspace(contract, [weak], contrastPairs));
   assert.equal(r.status, 1);
   assert.match(r.out, /fixture-weak \[light\]: color-text-secondary on color-surface-page is 1\.\d\d:1; requires at least 4\.5:1/);
+});
+
+test('danger text and border are required on every surface a component can sit on, and each pair is enforced', { skip: !existsSync(REAL) && 'needs `tsc` output in dist/' }, async () => {
+  const { contrastPairs } = await import(pathToFileURL(join(root, 'dist/tokens/contrast.js')).href);
+  const surfaces = ['page', 'raised', 'overlay', 'field'].map((n) => `color-surface-${n}`);
+  const has = (fg, bg, min) => contrastPairs.some((p) => p.fg === fg && p.bg === bg && p.min === min);
+  for (const bg of surfaces) {
+    assert.ok(has('color-status-danger-text', bg, 4.5), `danger text on ${bg} at 4.5`);
+    assert.ok(has('color-status-danger-border', bg, 3), `danger border on ${bg} at 3`);
+  }
+  const danger = contrastPairs.filter((p) => p.fg.startsWith('color-status-danger-'));
+  // A minimal theme: every surface is paper except one, which is nearly the danger colour. Only the pairs on that surface may fail.
+  const themeWith = (weak) => ({
+    id: 'danger-fixture', modes: ['light'],
+    primitives: { paper: { l: 0.98, c: 0, h: 0 }, red: { l: 0.45, c: 0.18, h: 29 }, nearRed: { l: 0.5, c: 0.15, h: 29 } },
+    semantic: { light: { 'color-status-danger-text': { ref: 'red' }, 'color-status-danger-border': { ref: 'red' }, ...Object.fromEntries(surfaces.map((bg) => [bg, { ref: bg === weak ? 'nearRed' : 'paper' }])) } },
+  });
+  assert.deepEqual(contrastProblems(danger, [themeWith(null)]), []);
+  for (const bg of surfaces) {
+    const problems = contrastProblems(danger, [themeWith(bg)]);
+    assert.equal(problems.length, 2, `${bg}: ${problems.join(' | ')}`);
+    assert.match(problems.join('\n'), new RegExp(`color-status-danger-text on ${bg} is \\d\\.\\d\\d:1; requires at least 4\\.5:1`));
+    assert.match(problems.join('\n'), new RegExp(`color-status-danger-border on ${bg} is \\d\\.\\d\\d:1; requires at least 3:1`));
+  }
 });
