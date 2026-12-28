@@ -1,0 +1,7 @@
+@layer cin.components {
+  .cin-text-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cin-space-1);
+  }
+}

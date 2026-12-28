@@ -7,3 +7,4 @@ export { Text, type TextProps } from './components/text/index.js';
 export { Heading, type HeadingProps } from './components/heading/index.js';
 export { Button, type ButtonProps } from './components/button/index.js';
 export { Input, type InputProps } from './components/input/index.js';
+export { TextField, type TextFieldProps } from './components/text-field/index.js';
