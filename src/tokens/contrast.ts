@@ -28,10 +28,12 @@ const primary = ['color-action-primary-bg', 'color-action-primary-bg-hover', 'co
 export const contrastPairs: readonly ContrastPair[] = [
   ...cross(['color-text-primary', 'color-text-secondary'], surfaces, 4.5, 'contract'),
   ...cross(['color-text-inverse'], ['color-surface-inverse'], 4.5, 'contract'),
-  ...cross(['color-status-danger-text'], ['color-surface-page', 'color-surface-raised', 'color-surface-field'], 4.5, 'contract'),
+  ...cross(['color-status-danger-text'], surfaces, 4.5, 'contract'),
   ...cross(['color-text-primary', 'color-text-secondary'], items, 4.5, 'component'),
   ...cross(['color-text-primary'], neutral, 4.5, 'component'),
   ...cross(['color-text-on-action'], primary, 4.5, 'component'),
   ...cross(['color-border-strong', 'color-focus-ring'], surfaces, 3, 'contract'),
   ...cross(['color-border-default', 'color-status-danger-border'], ['color-surface-field'], 3, 'component'),
+  // The danger outline (Button) and the invalid border (Input) are drawn on the surface a component sits on, including a Dialog's overlay.
+  ...cross(['color-status-danger-border'], ['color-surface-page', 'color-surface-raised', 'color-surface-overlay'], 3, 'component'),
 ];

@@ -96,6 +96,8 @@ The candidate was built through `scripts/build-tokens.mjs` with the real contrac
 | text-secondary on item-hover-bg | 5.65 | 4.5 |
 | text-on-action on action-primary-bg-hover | 5.76 | 4.5 |
 
+**Contract extended to 36 pairs (E02-S03b; four pairs added, palette unchanged):** danger text on surface-overlay 6.21 (minimum 4.5), and danger border on surface-page 7.40, surface-raised 6.68 and surface-overlay 6.21 (minimum 3). All pass, so no palette change was needed.
+
 Other useful numbers: text-primary on page 15.90; text-secondary on page 7.49; danger text on page 7.41; primary red against the page 3.86 (shape, not a contract pair). The primary-action margin (4.77) is the one to watch if the red is changed. These are numeric checks, not a WCAG conformance claim.
 
 ## 6. Differentiation
