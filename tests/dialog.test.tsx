@@ -29,6 +29,10 @@ describe('Dialog', () => {
       inProvider(<><span id="n">Named elsewhere</span><DialogTrigger><Button>A</Button><Dialog aria-labelledby="n">x</Dialog></DialogTrigger><DialogTrigger><Button>B</Button><Dialog aria-label="Labelled">y</Dialog></DialogTrigger></>);
       await user.click(screen.getByRole('button', { name: 'A' }));
       expect(await screen.findByRole('dialog', { name: 'Named elsewhere' })).toBeTruthy();
+      await user.keyboard('{Escape}');
+      await gone();
+      await user.click(screen.getByRole('button', { name: 'B' }));
+      expect(await screen.findByRole('dialog', { name: 'Labelled' })).toBeTruthy();
       expect(screen.queryByRole('heading')).toBeNull();
     });
 
@@ -41,7 +45,7 @@ describe('Dialog', () => {
       expect([ids.length, ids[0], document.getElementById(ids[1]!)!.textContent]).toEqual([2, 'extra', 'Main']);
     });
 
-    it.each([['an empty title', { title: '' }], ['a null title', { title: null }], ['a false title', { title: false }], ['no name', {}]])('warns in development for %s and renders no heading', async (_n, naming) => {
+    it.each([['an empty title', { title: '' }], ['a null title', { title: null }], ['a false title', { title: false }], ['a whitespace-only title', { title: '  ' }], ['a blank aria-label', { 'aria-label': ' ' }], ['a blank aria-labelledby', { 'aria-labelledby': '' }], ['no name', {}]])('warns in development for %s and renders no heading', async (_n, naming) => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       const user = userEvent.setup();
       inProvider(<Opener {...(naming as { title: string })}>x</Opener>);
@@ -125,9 +129,15 @@ describe('Dialog', () => {
       inProvider(<><Button>Background</Button><Opener title="T"><Button>One</Button><Button>Two</Button></Opener></>);
       await user.click(screen.getByRole('button', { name: 'Open' }));
       const dialog = await screen.findByRole('dialog');
-      const seen = new Set<Element | null>();
-      for (let i = 0; i < 8; i++) { await user.tab(); seen.add(document.activeElement); }
-      expect([...seen].every((el) => el && dialog.contains(el))).toBe(true);
+      const focused = () => document.activeElement?.textContent;
+      await user.tab(); await user.tab(); // from the dialog itself to the first control, then the second
+      expect(focused()).toBe('Two');
+      await user.tab();
+      expect(focused()).toBe('One'); // wraps inside the dialog; 'Background' and 'Open' are never reached
+      await user.tab({ shift: true });
+      expect(focused()).toBe('Two'); // reverse wraps the other way
+      await user.tab({ shift: true });
+      expect(focused()).toBe('One');
       expect(screen.queryByRole('button', { name: 'Background' })).toBeNull(); // aria-hidden while modal
     });
   });
