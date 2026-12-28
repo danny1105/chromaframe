@@ -62,6 +62,8 @@ function Panel({ title }: { title: string }) {
 function Dialogs() {
   const [open, setOpen] = useState(false);
   const [result, setResult] = useState('no action yet');
+  const [pinned, setPinned] = useState(false);
+  const [held, setHeld] = useState(false);
   return (
     <>
       <section className="pg-panel">
@@ -103,6 +105,22 @@ function Dialogs() {
             </Dialog>
           </DialogTrigger>
           <Text variant="secondary" size="sm" data-testid="dialog-result">{result}</Text>
+        </div>
+      </section>
+      <section className="pg-panel">
+        <Heading level={2} size="lg">Tooltips, theming and clipping</Heading>
+        <div className="pg-row">
+          <DialogTrigger>
+            <Button variant="neutral">Dialog with a tooltip</Button>
+            <Dialog title="Tooltip inside a dialog" description="Known limitation: the gear's tooltip is drawn but inert inside a modal, so its text is not exposed as a description. Essential information belongs in the content or description. Escape closes the tooltip first, then the dialog.">
+              <div className="pg-row"><TooltipTrigger delay={0}><Button variant="neutral" aria-label="Settings">⚙</Button><Tooltip>Open settings</Tooltip></TooltipTrigger><Button slot="close">Close</Button></div>
+            </Dialog>
+          </DialogTrigger>
+          <TooltipTrigger isOpen={pinned} onOpenChange={setPinned}><Button variant="neutral" onPress={() => setPinned((v) => !v)}>Pin a tooltip</Button><Tooltip>Held open by state</Tooltip></TooltipTrigger>
+          <TooltipTrigger isOpen={held} onOpenChange={() => undefined}><Button variant="neutral" onPress={() => setHeld((v) => !v)}>Hold a tooltip</Button><Tooltip>Held open, close ignored</Tooltip></TooltipTrigger>
+          <div className="pg-clip">
+            <DialogTrigger><Button variant="neutral">Clipped trigger</Button><Dialog title="Not clipped" description="Rendered in the provider layer, outside this transformed, overflow-hidden box."><Button slot="close">Close</Button></Dialog></DialogTrigger>
+          </div>
         </div>
       </section>
       <section className="pg-panel">

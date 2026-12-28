@@ -12,6 +12,13 @@ type StyleSource = CSSProperties | ((values: TooltipRenderProps & { defaultStyle
  * own value (the trigger ref and ARIA props), which replaces any context a consumer sets above it (SOURCE-READ, pinned by a test). Tooltip text describes its trigger; it
  * never replaces the trigger's accessible name, so give an icon-only trigger an `aria-label`.
  *
+ * **Known accessibility limitation inside a modal `Dialog` (tracked as E05-S09b).** The tooltip renders in the provider layer, outside the
+ * dialog, and the modal makes everything outside itself inert. In Chromium the tooltip is still drawn, but its text is not exposed as the
+ * trigger's accessible description and pointer interaction with it is affected. Do not put essential information in a tooltip inside a
+ * dialog: make it available through accessible inline content or an associated description (for example the Dialog's `description`).
+ * A tooltip you hold open yourself (`isOpen` with `onOpenChange` ignored) stays above an open modal and swallows Escape: follow `onOpenChange`
+ * and close such tooltips before opening a dialog.
+ *
  * `offset` defaults to 6px (React Aria's default is 0, which leaves the tooltip touching its trigger).
  *
  * React Aria writes `z-index: 100000` inline, level with a popover. It merges the `style` prop after that value, so the supported way to

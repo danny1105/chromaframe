@@ -222,3 +222,17 @@ describe('Dialog playground', () => {
   });
 });
 
+describe('Dialog integration playground', () => {
+  it('has a dialog with a tooltip, a held-open tooltip and a clipped trigger, using only the public API', async () => {
+    const user = userEvent.setup();
+    location.hash = '#dialog';
+    render(<Playground />);
+    await user.click(screen.getByRole('button', { name: 'Pin a tooltip' }));
+    expect(screen.getByRole('tooltip').textContent).toBe('Held open by state');
+    await user.click(screen.getByRole('button', { name: 'Hold a tooltip' }));
+    expect(screen.getAllByRole('tooltip').map((t) => t.textContent)).toContain('Held open, close ignored');
+    await user.click(screen.getByRole('button', { name: 'Clipped trigger' }));
+    expect(await screen.findByRole('dialog', { name: 'Not clipped' })).toBeTruthy();
+  });
+});
+
