@@ -17,6 +17,7 @@ const items = (
 const renderSelect = (props: Record<string, unknown> = {}) =>
   render(<CinemaProvider theme={pitlane}><Select aria-label="Fruit" {...props}>{items}</Select></CinemaProvider>);
 const trigger = () => screen.getByRole('button', { name: /Fruit/ });
+const rawTrigger = () => document.querySelector<HTMLElement>('.cin-select__trigger')!;
 const layer = () => document.querySelector<HTMLElement>('[data-cin-layer]')!;
 const optionNames = () => screen.getAllByRole('option').map((o) => o.textContent);
 
@@ -33,12 +34,22 @@ describe('Select trigger', () => {
     expect(screen.getByRole('button', { name: /Banana/ })).toBeTruthy();
   });
 
-  it('warns once per instance in development when neither name is usable, and ignores blank names', () => {
+  it('warns once per instance in development when neither name is usable, and forwards neither blank value', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const ui = <CinemaProvider theme={pitlane}><Select aria-label="  " aria-labelledby="">{items}</Select></CinemaProvider>;
     const { rerender } = render(ui);
     rerender(ui);
     expect(warn.mock.calls.filter((c) => String(c[0]).includes('A Select needs an aria-label'))).toHaveLength(1);
+    const root = document.querySelector('.cin-select')!;
+    expect([root.getAttribute('aria-label'), root.getAttribute('aria-labelledby'), rawTrigger().getAttribute('aria-label')]).toEqual([null, null, null]);
+    expect(rawTrigger().getAttribute('aria-labelledby')).not.toMatch(/^\s*$/);
+  });
+
+  it('uses the valid name and does not warn when the other one is blank', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    render(<CinemaProvider theme={pitlane}><span id="l">Good name</span><Select aria-label=" " aria-labelledby="l">{items}</Select><Select aria-label="Other" aria-labelledby="">{items}</Select></CinemaProvider>);
+    expect([screen.getByRole('button', { name: /Good name/ }), screen.getByRole('button', { name: /Other/ })].length).toBe(2);
+    expect(warn.mock.calls.filter((c) => String(c[0]).includes('A Select needs'))).toHaveLength(0);
   });
 
   it('applies the size', () => {
@@ -98,6 +109,36 @@ describe('Select popover', () => {
     await user.click(screen.getByRole('option', { name: 'Cherry' }));
     expect(onChange).not.toHaveBeenCalled();
     expect(screen.queryByRole('listbox')).toBeTruthy();
+  });
+
+  it('defaultOpen opens it, and onOpenChange reports open and close in uncontrolled use', async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    renderSelect({ defaultOpen: true, onOpenChange });
+    expect(await screen.findByRole('listbox')).toBeTruthy();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+    expect(onOpenChange.mock.calls.map((c) => c[0])).toEqual([false]);
+    await user.click(trigger());
+    expect(onOpenChange).toHaveBeenLastCalledWith(true);
+  });
+
+  it('isOpen controls the popover: it follows the parent, and stays open when the parent rejects a close request', async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    const ui = (isOpen: boolean) => <CinemaProvider theme={pitlane}><Select aria-label="Fruit" isOpen={isOpen} onOpenChange={onOpenChange}>{items}</Select></CinemaProvider>;
+    const { rerender } = render(ui(false));
+    expect(screen.queryByRole('listbox')).toBeNull();
+    await user.click(trigger());
+    expect(onOpenChange).toHaveBeenLastCalledWith(true);
+    expect(screen.queryByRole('listbox')).toBeNull(); // the parent did not open it
+    rerender(ui(true));
+    await screen.findByRole('listbox');
+    await user.keyboard('{Escape}');
+    expect(onOpenChange).toHaveBeenLastCalledWith(false);
+    expect(screen.getByRole('listbox')).toBeTruthy(); // the parent ignored the close request
+    rerender(ui(false));
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
   });
 
   it('unmounts cleanly while open', async () => {

@@ -27,9 +27,13 @@ const isBlank = (value: unknown) => typeof value !== 'string' || value.trim() ==
  */
 export const Select = forwardRef(function Select<T extends object>({ size = 'md', items, children, className, ...props }: SelectProps<T>, ref: ForwardedRef<HTMLDivElement>) {
   const warn = useWarnOnce();
-  if (isBlank((props as { 'aria-label'?: string })['aria-label']) && isBlank((props as { 'aria-labelledby'?: string })['aria-labelledby'])) warn('select-name', () => 'A Select needs an aria-label or an aria-labelledby.');
+  // Blank names are not forwarded: React Aria would otherwise name the trigger with an empty string instead of falling back.
+  const { 'aria-label': rawLabel, 'aria-labelledby': rawLabelledBy } = props as { 'aria-label'?: string; 'aria-labelledby'?: string };
+  const label = isBlank(rawLabel) ? undefined : rawLabel;
+  const labelledBy = isBlank(rawLabelledBy) ? undefined : rawLabelledBy;
+  if (!label && !labelledBy) warn('select-name', () => 'A Select needs an aria-label or an aria-labelledby.');
   return (
-    <AriaSelect {...props} ref={ref} className={withClass('cin-select', className)}>
+    <AriaSelect {...props} aria-label={label} aria-labelledby={labelledBy} ref={ref} className={withClass('cin-select', className)}>
       <Button className="cin-select__trigger" data-size={size}>
         <SelectValue className="cin-select__value" />
         <svg className="cin-select__chevron" viewBox="0 0 12 8" aria-hidden="true" focusable="false"><path d="M1 1.5 6 6.5 11 1.5" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>

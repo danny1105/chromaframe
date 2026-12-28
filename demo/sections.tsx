@@ -341,39 +341,15 @@ function TextFields() {
 }
 
 function Selects() {
-  const [value, setValue] = useState<string | null>('pit');
-  const fruit = [{ id: 'apple', name: 'Apple' }, { id: 'pear', name: 'Pear' }, { id: 'plum', name: 'Plum' }];
   return (
-    <>
-      <section className="pg-panel">
-        <Heading level={2} size="lg">Sizes and states</Heading>
-        <div className="pg-row">
-          {(['sm', 'md', 'lg'] as const).map((size) => (
-            <Select key={size} size={size} aria-label={`Size ${size}`} placeholder={`Size ${size}`}>
-              <SelectItem id="a">Alpha</SelectItem><SelectItem id="b">Bravo</SelectItem>
-            </Select>
-          ))}
-          <Select aria-label="Disabled select" isDisabled placeholder="Disabled"><SelectItem id="a">Alpha</SelectItem></Select>
-          <Select aria-label="Disabled items" placeholder="Disabled items" disabledKeys={['b']}>
-            <SelectItem id="a">Alpha</SelectItem><SelectItem id="b">Bravo (disabled)</SelectItem><SelectItem id="c">Charlie</SelectItem>
-          </Select>
-        </div>
-      </section>
-      <section className="pg-panel">
-        <Heading level={2} size="lg">Controlled and dynamic</Heading>
-        <Text id="select-stop-label">Pit stop</Text>
-        <div className="pg-row">
-          <Select aria-labelledby="select-stop-label" value={value} onChange={(key) => setValue(key as string | null)} placeholder="Choose a stop">
-            <SelectItem id="pit">Pit lane</SelectItem><SelectItem id="garage">Garage</SelectItem><SelectItem id="grid">Grid</SelectItem>
-          </Select>
-          <Button variant="neutral" onPress={() => setValue(null)}>Clear</Button>
-          <Text data-testid="select-echo">{value ? `value ${value}` : 'no value'}</Text>
-        </div>
-        <div className="pg-row">
-          <Select aria-label="Fruit from items" items={fruit} defaultValue="pear">{(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}</Select>
-        </div>
-      </section>
-    </>
+    <section className="pg-panel">
+      <Heading level={2} size="lg">Sizes</Heading>
+      <div className="pg-row">
+        {(['sm', 'md', 'lg'] as const).map((size) => (
+          <Select key={size} size={size} aria-label={`Size ${size}`} placeholder={`Size ${size}`}><SelectItem id="a">Alpha</SelectItem><SelectItem id="b">Bravo</SelectItem></Select>
+        ))}
+      </div>
+    </section>
   );
 }
 
