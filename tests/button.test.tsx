@@ -76,13 +76,38 @@ describe('Button', () => {
   });
 
   describe('forms', () => {
-    it('a submit button submits its form once, with its name and value', async () => {
+    it('a submit button submits its form once, and its name and value are in the submitted data', async () => {
       const user = userEvent.setup();
-      const onSubmit = vi.fn((e: React.FormEvent<HTMLFormElement>) => e.preventDefault());
-      render(<form onSubmit={onSubmit}><Button type="submit" name="intent" value="save">Save</Button></form>);
-      const el = screen.getByRole('button') as HTMLButtonElement;
-      await user.click(el);
-      expect([onSubmit.mock.calls.length, el.type, el.name, el.value]).toEqual([1, 'submit', 'intent', 'save']);
+      const sent: Array<[string, string]> = [];
+      const onSubmit = vi.fn((e: React.FormEvent<HTMLFormElement>) => {
+        e.preventDefault();
+        const submitter = (e.nativeEvent as SubmitEvent).submitter;
+        sent.push(...[...new FormData(e.currentTarget, submitter).entries()].map(([k, v]) => [k, String(v)] as [string, string]));
+      });
+      render(
+        <form onSubmit={onSubmit}>
+          <input name="title" defaultValue="Draft" aria-label="Title" />
+          <Button type="submit" name="intent" value="save">Save</Button>
+          <Button type="submit" name="intent" value="publish">Publish</Button>
+        </form>,
+      );
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      expect([onSubmit.mock.calls.length, sent]).toEqual([1, [['title', 'Draft'], ['intent', 'save']]]); // only the pressed button's pair
+    });
+
+    it('a reset button restores a real field to its default value', async () => {
+      const user = userEvent.setup();
+      render(
+        <form>
+          <input defaultValue="Draft" aria-label="Title" />
+          <Button type="reset" variant="neutral">Reset</Button>
+        </form>,
+      );
+      const field = screen.getByRole('textbox', { name: 'Title' }) as HTMLInputElement;
+      await user.type(field, ' edited');
+      expect(field.value).toBe('Draft edited');
+      await user.click(screen.getByRole('button', { name: 'Reset' }));
+      expect(field.value).toBe('Draft');
     });
 
     it('submits from the keyboard, and a default button does not submit', async () => {
@@ -142,9 +167,41 @@ describe('Button', () => {
       expect([el.className, el.style.opacity, el.textContent]).toEqual(['cin-button up', '0.5', 'hovering']);
     });
 
-    it('gives the function className the disabled state', () => {
-      render(<Button isDisabled className={({ isDisabled }) => (isDisabled ? 'off' : 'on')}>x</Button>);
-      expect(screen.getByRole('button').className).toBe('cin-button off');
+    describe('className through ButtonContext', () => {
+      const inContext = (context: React.ComponentProps<typeof ButtonContext.Provider>['value'], button: React.ReactElement) =>
+        render(<ButtonContext.Provider value={context}>{button}</ButtonContext.Provider>);
+
+      it('keeps a context string className and our class', () => {
+        inContext({ className: 'ctx' }, <Button>x</Button>);
+        expect(screen.getByRole('button').className.split(' ').sort()).toEqual(['cin-button', 'ctx']);
+      });
+
+      it('applies a context function className, with the component state, beside our class', () => {
+        inContext({ className: ({ isDisabled }) => (isDisabled ? 'ctx-off' : 'ctx-on') }, <><Button>on</Button><Button isDisabled>off</Button></>);
+        expect(screen.getByRole('button', { name: 'on' }).className.split(' ').sort()).toEqual(['cin-button', 'ctx-on']);
+        expect(screen.getByRole('button', { name: 'off' }).className.split(' ').sort()).toEqual(['cin-button', 'ctx-off']);
+      });
+
+      it('joins a context string and a consumer string, with the context first', () => {
+        inContext({ className: 'ctx' }, <Button className="mine">x</Button>);
+        expect(screen.getByRole('button').className).toBe('ctx cin-button mine');
+      });
+
+      it('lets a consumer string or function replace a context value, as React Aria does, keeping our class', () => {
+        inContext({ className: () => 'ctx-fn' }, <><Button className="mine">s</Button><Button className={() => 'mine-fn'}>f</Button></>);
+        expect([screen.getByRole('button', { name: 's' }).className, screen.getByRole('button', { name: 'f' }).className]).toEqual(['cin-button mine', 'cin-button mine-fn']);
+      });
+
+      it('chains context and explicit onPress handlers and merges context and own refs', async () => {
+        const user = userEvent.setup();
+        const fromContext = vi.fn();
+        const explicit = vi.fn();
+        const contextRef = createRef<HTMLButtonElement>();
+        const ownRef = createRef<HTMLButtonElement>();
+        inContext({ onPress: fromContext, ref: contextRef }, <Button ref={ownRef} onPress={explicit}>x</Button>);
+        await user.click(screen.getByRole('button'));
+        expect([fromContext.mock.calls.length, explicit.mock.calls.length, contextRef.current, ownRef.current]).toEqual([1, 1, screen.getByRole('button'), screen.getByRole('button')]);
+      });
     });
 
     it('takes contextual props from ButtonContext, and an explicit prop still wins', () => {
