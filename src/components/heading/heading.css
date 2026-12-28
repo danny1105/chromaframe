@@ -1,0 +1,21 @@
+@layer cin.components {
+  .cin-heading {
+    margin: 0;
+    color: var(--cin-color-text-primary);
+    font-family: var(--cin-font-family-heading);
+    font-size: var(--cin-text-md);
+    font-weight: var(--cin-weight-semibold);
+    line-height: var(--cin-leading-tight);
+  }
+  /* Default size follows the effective level, whoever supplied it (prop, HeadingContext or React Aria's default). h5 and h6 use the base size. */
+  h1.cin-heading { font-size: var(--cin-text-3xl); }
+  h2.cin-heading { font-size: var(--cin-text-2xl); }
+  h3.cin-heading { font-size: var(--cin-text-xl); }
+  h4.cin-heading { font-size: var(--cin-text-lg); }
+  /* An explicit size wins over the element default (attribute selector outranks the element selector). */
+  .cin-heading[data-size='md'] { font-size: var(--cin-text-md); }
+  .cin-heading[data-size='lg'] { font-size: var(--cin-text-lg); }
+  .cin-heading[data-size='xl'] { font-size: var(--cin-text-xl); }
+  .cin-heading[data-size='2xl'] { font-size: var(--cin-text-2xl); }
+  .cin-heading[data-size='3xl'] { font-size: var(--cin-text-3xl); }
+}

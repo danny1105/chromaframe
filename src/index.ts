@@ -3,3 +3,5 @@ export { CinemaProvider, type CinemaProviderProps } from './runtime/CinemaProvid
 export { useCinema } from './runtime/context.js';
 export type { Mode, ThemeManifest } from './runtime/manifest.js';
 export { pitlane } from './manifests/pitlane.js';
+export { Text, type TextProps } from './components/text/index.js';
+export { Heading, type HeadingProps } from './components/heading/index.js';

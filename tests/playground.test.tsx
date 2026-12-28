@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Playground } from '../demo/playground.js';
 import { sections } from '../demo/sections.js';
 
+const warm = (user: ReturnType<typeof userEvent.setup>) => user.selectOptions(screen.getByRole('combobox'), 'demo-warm'); // Pitlane is first and dark only
 const layer = () => document.querySelector<HTMLElement>('[data-cin-layer]')!;
 afterEach(() => { location.hash = ''; vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
@@ -11,7 +12,7 @@ describe('playground shell', () => {
   it('renders the first section and the theme and mode controls', () => {
     render(<Playground />);
     expect(screen.getByRole('heading', { level: 2, name: sections[0]!.title })).toBeTruthy();
-    expect(screen.getByTestId('effective').textContent).toBe('demo-warm / light');
+    expect(screen.getByTestId('effective').textContent).toBe('pitlane / dark');
     expect(screen.getByRole('combobox')).toBeTruthy();
   });
 
@@ -28,6 +29,8 @@ describe('playground shell', () => {
     const user = userEvent.setup();
     render(<Playground />);
     const light = () => screen.getByRole('button', { name: 'light' }) as HTMLButtonElement;
+    expect(light().disabled).toBe(true); // Pitlane is dark only
+    await warm(user);
     expect(light().disabled).toBe(false);
     await user.selectOptions(screen.getByRole('combobox'), 'demo-cool');
     expect([light().disabled, (screen.getByRole('button', { name: 'system' }) as HTMLButtonElement).disabled]).toEqual([true, true]);
@@ -36,6 +39,7 @@ describe('playground shell', () => {
   it('changes the effective mode from the toolbar', async () => {
     const user = userEvent.setup();
     render(<Playground />);
+    await warm(user);
     await user.click(screen.getByRole('button', { name: 'dark' }));
     expect(screen.getByTestId('effective').textContent).toBe('demo-warm / dark');
     expect(screen.getByRole('button', { name: 'dark' }).getAttribute('aria-pressed')).toBe('true');
@@ -79,6 +83,7 @@ describe('playground shell', () => {
       const user = userEvent.setup();
       const { flip, state } = stubScheme();
       const { unmount } = render(<Playground />);
+      await warm(user);
       await user.click(screen.getByRole('button', { name: 'system' }));
       expect(readout()).toBe('light-page');
       await flip();
@@ -93,12 +98,21 @@ describe('playground shell', () => {
       const user = userEvent.setup();
       const { state } = stubScheme();
       render(<Playground />);
+      await warm(user);
       expect(state.listeners.size).toBe(0);
       await user.click(screen.getByRole('button', { name: 'system' }));
       expect(state.listeners.size).toBe(1);
       await user.click(screen.getByRole('button', { name: 'dark' }));
       expect(state.listeners.size).toBe(0);
     });
+  });
+
+  it('opens on Pitlane and shows the real Typography components inside its scope', () => {
+    location.hash = '#typography';
+    const { container } = render(<Playground />);
+    expect(container.querySelector<HTMLElement>('[data-cin-theme]')!.dataset.cinTheme).toBe('pitlane');
+    const h1 = screen.getByRole('heading', { level: 1, name: 'Heading level 1' });
+    expect([h1.className, h1.tagName, screen.getByText('Secondary text, for supporting detail.').dataset.variant]).toEqual(['cin-heading', 'H1', 'secondary']);
   });
 
   it('section ids are unique and never collide with the lab hash', () => {

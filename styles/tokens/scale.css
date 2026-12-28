@@ -1,0 +1,37 @@
+/* Global scale tokens (ADR 0006 section 4). Fixed, theme-independent and not generated; a theme neither declares nor overrides them. */
+@layer cin.tokens {
+  :root {
+    --cin-space-1: 0.25rem;
+    --cin-space-2: 0.5rem;
+    --cin-space-3: 0.75rem;
+    --cin-space-4: 1rem;
+    --cin-space-5: 1.5rem;
+    --cin-space-6: 2rem;
+    --cin-space-7: 3rem;
+    --cin-space-8: 4rem;
+
+    --cin-text-xs: 0.75rem;
+    --cin-text-sm: 0.875rem;
+    --cin-text-md: 1rem;
+    --cin-text-lg: 1.125rem;
+    --cin-text-xl: 1.25rem;
+    --cin-text-2xl: 1.5rem;
+    --cin-text-3xl: 2rem;
+    --cin-leading-tight: 1.2;
+    --cin-leading-normal: 1.5;
+    --cin-weight-regular: 400;
+    --cin-weight-medium: 500;
+    --cin-weight-semibold: 600;
+    --cin-weight-bold: 700;
+
+    --cin-size-control-sm: 2rem;
+    --cin-size-control-md: 2.5rem;
+    --cin-size-control-lg: 3rem;
+    --cin-border-width: 1px;
+
+    /* Stacking ladder: INTENDED and provisional (ADR 0006). Popover is React Aria's own inline value. */
+    --cin-z-modal: 99000;
+    --cin-z-popover: 100000;
+    --cin-z-tooltip: 100100;
+  }
+}

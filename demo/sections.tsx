@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { CinemaProvider, useCinema, type Mode } from '../src/index.js';
+import { CinemaProvider, Heading, Text, useCinema, type Mode } from '../src/index.js';
 import { playgroundThemes } from './themes.js';
 
 // One entry per playground section. Component PRs add theirs here, using only the public entry point.
@@ -72,7 +72,26 @@ function Scopes() {
   );
 }
 
+function Typography() {
+  return (
+    <>
+      <section className="pg-panel">
+        <Heading level={2} size="lg">Heading</Heading>
+        {([1, 2, 3, 4, 5, 6] as const).map((level) => <Heading key={level} level={level}>Heading level {level}</Heading>)}
+        <Heading level={2} size="md">An h2 at the md size</Heading>
+      </section>
+      <section className="pg-panel">
+        <Heading level={2} size="lg">Text</Heading>
+        {(['lg', 'md', 'sm', 'xs'] as const).map((size) => <div key={size}><Text size={size}>Text size {size}: the quick brown fox jumps over the lazy dog.</Text></div>)}
+        <div><Text variant="secondary">Secondary text, for supporting detail.</Text></div>
+        <Text elementType="p">A paragraph rendered with <code>elementType="p"</code>.</Text>
+      </section>
+    </>
+  );
+}
+
 export const sections: readonly Section[] = [
   { id: 'tokens', title: 'Theme and tokens', render: () => <Tokens /> },
+  { id: 'typography', title: 'Typography', render: () => <Typography /> },
   { id: 'scopes', title: 'Nested scopes and modes', render: () => <Scopes /> },
 ];
