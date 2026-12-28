@@ -1,5 +1,6 @@
 'use client';
 import { forwardRef } from 'react';
+import { withClass } from '../../internal/class-name.js';
 import { Button as AriaButton, ButtonContext, useSlottedContext, type ButtonProps as AriaButtonProps } from 'react-aria-components';
 
 export interface ButtonProps extends Omit<AriaButtonProps, 'isPending'> {
@@ -17,15 +18,6 @@ export interface ButtonProps extends Omit<AriaButtonProps, 'isPending'> {
  */
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button({ variant = 'primary', size = 'md', className, ...props }, ref) {
   const inherited = useSlottedContext(ButtonContext, props.slot)?.className;
-  const source = className ?? (typeof inherited === 'function' ? inherited : undefined);
-  const classes =
-    typeof source === 'function'
-      ? (state: Parameters<typeof source>[0]) => {
-          const extra = source(state);
-          return extra ? `cin-button ${extra}` : 'cin-button';
-        }
-      : source
-        ? `cin-button ${source}`
-        : 'cin-button';
+  const classes = withClass('cin-button', className ?? (typeof inherited === 'function' ? inherited : undefined));
   return <AriaButton {...props} ref={ref} className={classes} data-variant={variant} data-size={size} />;
 });
