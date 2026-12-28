@@ -1,0 +1,13 @@
+@layer cin.components {
+  .cin-text {
+    margin: 0;
+    color: var(--cin-color-text-primary);
+    font-family: var(--cin-font-family-body);
+    font-size: var(--cin-text-md);
+    line-height: var(--cin-leading-normal);
+  }
+  .cin-text[data-variant='secondary'] { color: var(--cin-color-text-secondary); }
+  .cin-text[data-size='xs'] { font-size: var(--cin-text-xs); }
+  .cin-text[data-size='sm'] { font-size: var(--cin-text-sm); }
+  .cin-text[data-size='lg'] { font-size: var(--cin-text-lg); }
+}

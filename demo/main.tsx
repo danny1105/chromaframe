@@ -1,5 +1,7 @@
 import { createRoot } from 'react-dom/client';
+import '../dist/tokens.css';
 import '../dist/styles.css';
+import '../dist/themes/pitlane.css';
 import './generated/demo-cool.css';
 import './generated/demo-warm.css';
 import './playground.css';

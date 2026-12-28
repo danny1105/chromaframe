@@ -1,0 +1,14 @@
+@layer cin.components {
+  .cin-heading {
+    margin: 0;
+    color: var(--cin-color-text-primary);
+    font-family: var(--cin-font-family-heading);
+    font-size: var(--cin-text-xl);
+    font-weight: var(--cin-weight-semibold);
+    line-height: var(--cin-leading-tight);
+  }
+  .cin-heading[data-size='md'] { font-size: var(--cin-text-md); }
+  .cin-heading[data-size='lg'] { font-size: var(--cin-text-lg); }
+  .cin-heading[data-size='2xl'] { font-size: var(--cin-text-2xl); }
+  .cin-heading[data-size='3xl'] { font-size: var(--cin-text-3xl); }
+}
