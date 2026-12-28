@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { createRef } from 'react';
+import { HeadingContext } from 'react-aria-components';
 import { describe, expect, it } from 'vitest';
 import { Heading, Text } from '../src/index.js';
 
@@ -25,21 +26,33 @@ describe('Text', () => {
 });
 
 describe('Heading', () => {
-  it('defaults to level 3 like React Aria, with the size that suits the level', () => {
+  it('defaults to level 3 like React Aria and sets no explicit size (CSS sizes it from the element)', () => {
     render(<Heading>Title</Heading>);
     const el = screen.getByRole('heading', { level: 3, name: 'Title' });
-    expect([el.className, el.dataset.size]).toEqual(['cin-heading', 'xl']);
+    expect([el.className, el.dataset.size]).toEqual(['cin-heading', undefined]);
   });
 
-  it.each([[1, '3xl'], [2, '2xl'], [3, 'xl'], [4, 'lg'], [5, 'md'], [6, 'md']] as const)('level %i gets size %s', (level, size) => {
+  it.each([1, 2, 3, 4, 5, 6] as const)('level %i renders the matching element', (level) => {
     render(<Heading level={level}>h</Heading>);
-    expect(screen.getByRole('heading', { level }).dataset.size).toBe(size);
+    expect(screen.getByRole('heading', { level }).tagName).toBe(`H${level}`);
   });
 
   it('lets the visual size differ from the level without changing the outline', () => {
     render(<Heading level={2} size="md">Small but h2</Heading>);
     const el = screen.getByRole('heading', { level: 2 });
     expect([el.tagName, el.dataset.size]).toEqual(['H2', 'md']);
+  });
+
+  it('takes its level from HeadingContext when the consumer gives none, and an explicit level still wins', () => {
+    render(
+      <HeadingContext.Provider value={{ level: 2 }}>
+        <Heading>From context</Heading>
+        <Heading level={4}>Explicit</Heading>
+      </HeadingContext.Provider>,
+    );
+    expect(screen.getByRole('heading', { name: 'From context' }).tagName).toBe('H2'); // its size comes from the h2 rule, not from a prop
+    expect(screen.getByRole('heading', { name: 'From context' }).dataset.size).toBeUndefined();
+    expect(screen.getByRole('heading', { name: 'Explicit' }).tagName).toBe('H4');
   });
 
   it('keeps its own class beside the consumer class, passes style and props, and forwards the ref', () => {

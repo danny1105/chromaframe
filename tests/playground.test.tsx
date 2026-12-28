@@ -112,7 +112,7 @@ describe('playground shell', () => {
     const { container } = render(<Playground />);
     expect(container.querySelector<HTMLElement>('[data-cin-theme]')!.dataset.cinTheme).toBe('pitlane');
     const h1 = screen.getByRole('heading', { level: 1, name: 'Heading level 1' });
-    expect([h1.className, h1.dataset.size, screen.getByText('Secondary text, for supporting detail.').dataset.variant]).toEqual(['cin-heading', '3xl', 'secondary']);
+    expect([h1.className, h1.tagName, screen.getByText('Secondary text, for supporting detail.').dataset.variant]).toEqual(['cin-heading', 'H1', 'secondary']);
   });
 
   it('section ids are unique and never collide with the lab hash', () => {

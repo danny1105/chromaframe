@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -23,23 +24,72 @@ test('the scale tokens match the ADR 0006 table, inside layer cin.tokens on :roo
   assert.deepEqual(declared, Object.fromEntries(all)); // exactly these, nothing missing and nothing extra
 });
 
-test('every component directory has its entry, a client source file, and CSS that uses only known tokens', () => {
-  const contract = new Set([...read('src/tokens/contract.ts').matchAll(/name: '([\w-]+)'/g)].map((m) => `--cin-${m[1]}`));
-  const dir = join(root, 'src/components');
-  const names = existsSync(dir) ? readdirSync(dir) : [];
-  assert.ok(names.length > 0);
+const contract = new Set([...read('src/tokens/contract.ts').matchAll(/name: '([\w-]+)'/g)].map((m) => `--cin-${m[1]}`));
+const pascal = (dir) => dir.split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join('');
+
+/** Problems in a components directory against ADR 0006: required files, the client directive, layer, no !important, known tokens. */
+export function problems(dir, known) {
+  const out = [];
+  const names = existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name) : [];
+  if (names.length === 0) out.push('no component directories');
   for (const name of names) {
     const files = readdirSync(join(dir, name));
-    assert.ok(files.includes('index.ts'), `${name} needs index.ts`);
-    for (const f of files.filter((x) => x.endsWith('.tsx'))) assert.equal(read(`src/components/${name}/${f}`).split('\n')[0], "'use client';", `${name}/${f}`);
-    for (const f of files.filter((x) => x.endsWith('.css'))) {
-      const css = read(`src/components/${name}/${f}`);
-      assert.match(css, /@layer cin\.components \{/, `${name}/${f} belongs in cin.components`);
-      assert.ok(!/!important/.test(css), `${name}/${f} must not use !important`);
-      const own = new Set([...css.matchAll(/(--cin-[\w-]+)\s*:/g)].map((m) => m[1])); // component tokens a file defines for itself
-      for (const [, token] of css.matchAll(/var\((--cin-[\w-]+)/g)) {
-        assert.ok(contract.has(token) || token in declared || own.has(token), `${name}/${f} uses unknown ${token}`);
-      }
-    }
+    const tsx = `${pascal(name)}.tsx`;
+    const css = `${name}.css`;
+    for (const required of ['index.ts', tsx, css]) if (!files.includes(required)) out.push(`${name} is missing ${required}`);
+    if (files.includes(tsx) && readFileSync(join(dir, name, tsx), 'utf8').split('\n')[0] !== "'use client';") out.push(`${name}/${tsx} must start with 'use client'`);
+    if (!files.includes(css)) continue;
+    const text = readFileSync(join(dir, name, css), 'utf8');
+    if (!/@layer cin\.components \{/.test(text)) out.push(`${name}/${css} belongs in cin.components`);
+    if (/!important/.test(text)) out.push(`${name}/${css} must not use !important`);
+    const own = new Set([...text.matchAll(/(--cin-[\w-]+)\s*:/g)].map((m) => m[1])); // component tokens the file defines for itself
+    for (const [, token] of text.matchAll(/var\(\s*(--cin-[\w-]+)/g)) if (!known.has(token) && !own.has(token)) out.push(`${name}/${css} uses unknown ${token}`);
+  }
+  return out;
+}
+
+test('every component directory has its required files and conventions, using only known tokens', () => {
+  assert.deepEqual(problems(join(root, 'src/components'), new Set([...contract, ...Object.keys(declared)])), []);
+});
+
+test('the checks reject a missing file, an index-only directory, a missing directive and a spaced unknown token', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'components-'));
+  const put = (rel, text) => { mkdirSync(dirname(join(tmp, rel)), { recursive: true }); writeFileSync(join(tmp, rel), text); };
+  const css = (body) => `@layer cin.components {\n  ${body}\n}\n`;
+  const known = new Set(['--cin-ok']);
+  put('good/Good.tsx', "'use client';\n"); put('good/index.ts', ''); put('good/good.css', css('.cin-good { color: var( --cin-ok ); }'));
+  assert.deepEqual(problems(tmp, known), []);
+  put('bare/index.ts', ''); // only index.ts
+  put('no-client/NoClient.tsx', 'export {};\n'); put('no-client/index.ts', ''); put('no-client/no-client.css', css('.a { color: var(--cin-ok); }'));
+  put('spaced/Spaced.tsx', "'use client';\n"); put('spaced/index.ts', ''); put('spaced/spaced.css', css('.a { color: var(\n    --cin-typo ); }'));
+  put('loose/Loose.tsx', "'use client';\n"); put('loose/index.ts', ''); put('loose/loose.css', '.a { color: red !important; }');
+  assert.deepEqual(problems(tmp, known).sort(), [
+    'bare is missing Bare.tsx',
+    'bare is missing bare.css',
+    'loose/loose.css belongs in cin.components',
+    'loose/loose.css must not use !important',
+    "no-client/NoClient.tsx must start with 'use client'",
+    'spaced/spaced.css uses unknown --cin-typo',
+  ].sort());
+  assert.deepEqual(problems(join(tmp, 'nowhere'), known), ['no component directories']);
+});
+
+test('the heading sizes follow the rendered element and an explicit size outranks them', () => {
+  const css = read('src/components/heading/heading.css');
+  const size = (selector) => new RegExp(`${selector.replace(/[[\]'.]/g, '\\$&')}\\s*\\{\\s*font-size:\\s*var\\(--cin-text-([\\w]+)\\)`).exec(css)?.[1];
+  assert.deepEqual(['h1', 'h2', 'h3', 'h4'].map((h) => size(`${h}.cin-heading`)), ['3xl', '2xl', 'xl', 'lg']);
+  for (const k of ['md', 'lg', 'xl', '2xl', '3xl']) assert.equal(size(`.cin-heading[data-size='${k}']`), k);
+});
+
+test('the README usage example imports only things the package exports', () => {
+  const block = /```tsx\n([^]*?)```/.exec(read('README.md'))?.[1];
+  assert.ok(block, 'expected a tsx example in the README');
+  const exports = Object.keys(JSON.parse(read('package.json')).exports);
+  const entry = read('src/index.ts');
+  for (const [, names, spec] of block.matchAll(/import\s+(?:\{([^}]*)\}\s+from\s+)?'chromaframe([^']*)'/g)) {
+    const subpath = spec === '' ? '.' : `.${spec}`;
+    const pattern = exports.find((e) => e === subpath || (e.includes('*') && new RegExp(`^${e.replace(/[.]/g, '\\.').replace('*', '[\\w-]+')}$`).test(subpath)));
+    assert.ok(pattern, `package.json has no export for chromaframe${spec}`);
+    for (const name of (names ?? '').split(',').map((n) => n.trim()).filter(Boolean)) assert.match(entry, new RegExp(`\\b${name}\\b`), `${name} is not exported from src/index.ts`);
   }
 });
