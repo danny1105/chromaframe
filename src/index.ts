@@ -9,3 +9,4 @@ export { Button, type ButtonProps } from './components/button/index.js';
 export { Input, type InputProps } from './components/input/index.js';
 export { TextField, type TextFieldProps } from './components/text-field/index.js';
 export { Tooltip, TooltipTrigger, type TooltipProps, type TooltipTriggerProps } from './components/tooltip/index.js';
+export { Dialog, DialogTrigger, type DialogProps, type DialogTriggerProps } from './components/dialog/index.js';
