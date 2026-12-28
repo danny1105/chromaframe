@@ -70,15 +70,37 @@ describe('Tooltip', () => {
     expect(tip()).toBeNull();
   });
 
-  it('supports controlled and default-open state', async () => {
+  it('controlled: Escape reports onOpenChange(false) once and the parent keeps ownership of the state', async () => {
     const onOpenChange = vi.fn();
     const user = userEvent.setup();
     const { rerender } = inProvider(<TooltipTrigger isOpen onOpenChange={onOpenChange}><Button>Save</Button><Tooltip>Pinned</Tooltip></TooltipTrigger>);
     expect(tip()!.textContent).toBe('Pinned');
+    await user.tab();
     await user.keyboard('{Escape}');
-    expect(tip()).not.toBeNull(); // the parent owns the state
-    rerender(<CinemaProvider theme={pitlane}><TooltipTrigger isOpen={false}><Button>Save</Button><Tooltip>Pinned</Tooltip></TooltipTrigger></CinemaProvider>);
+    expect([onOpenChange.mock.calls, tip()!.textContent]).toEqual([[[false]], 'Pinned']); // still open until the parent says otherwise
+    rerender(<CinemaProvider theme={pitlane}><TooltipTrigger isOpen={false} onOpenChange={onOpenChange}><Button>Save</Button><Tooltip>Pinned</Tooltip></TooltipTrigger></CinemaProvider>);
     expect(tip()).toBeNull();
+  });
+
+  it('defaultOpen: starts open, then Escape closes it and reports onOpenChange(false)', async () => {
+    const onOpenChange = vi.fn();
+    const user = userEvent.setup();
+    inProvider(<TooltipTrigger defaultOpen onOpenChange={onOpenChange}><Button>Save</Button><Tooltip>Initial</Tooltip></TooltipTrigger>);
+    expect(tip()!.textContent).toBe('Initial');
+    await user.tab();
+    await user.keyboard('{Escape}');
+    expect([tip(), onOpenChange.mock.calls]).toEqual([null, [[false]]]);
+  });
+
+  it('trigger="focus": hover does not open the tooltip, keyboard focus does', async () => {
+    const user = userEvent.setup();
+    inProvider(<TooltipTrigger delay={0} closeDelay={0} trigger="focus"><Button>Save</Button><Tooltip>Focus only</Tooltip></TooltipTrigger>);
+    await hover(user, screen.getByRole('button', { name: 'Save' }));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(tip()).toBeNull();
+    await user.unhover(screen.getByRole('button', { name: 'Save' }));
+    await user.tab();
+    expect(tip()!.textContent).toBe('Focus only');
   });
 
   it.each(['top', 'bottom', 'left', 'right'] as const)('takes the %s placement', (placement) => {
