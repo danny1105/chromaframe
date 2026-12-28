@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Button, CinemaProvider, Heading, Input, Text, TextField, useCinema, type Mode } from '../src/index.js';
+import { Button, CinemaProvider, Heading, Input, Text, TextField, Tooltip, TooltipTrigger, useCinema, type Mode } from '../src/index.js';
 import { playgroundThemes } from './themes.js';
 
 // One entry per playground section. Component PRs add theirs here, using only the public entry point.
@@ -56,6 +56,47 @@ function Panel({ title }: { title: string }) {
         <button key={m} type="button" onClick={() => setMode(m)}>{`mode: ${m}`}</button>
       ))}
     </section>
+  );
+}
+
+function Tooltips() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <section className="pg-panel">
+        <Heading level={2} size="lg">Placement</Heading>
+        <Text variant="secondary" size="sm">Hover or focus a button. A tooltip describes its trigger; the trigger keeps its own name.</Text>
+        <div className="pg-row">
+          {(['top', 'bottom', 'left', 'right'] as const).map((placement) => (
+            <TooltipTrigger key={placement} delay={300}><Button variant="neutral">{placement}</Button><Tooltip placement={placement}>{`Placed ${placement}`}</Tooltip></TooltipTrigger>
+          ))}
+        </div>
+      </section>
+      <section className="pg-panel">
+        <Heading level={2} size="lg">Icon-only trigger</Heading>
+        <div className="pg-row">
+          <TooltipTrigger delay={300}><Button variant="neutral" aria-label="Settings">⚙</Button><Tooltip>Open settings</Tooltip></TooltipTrigger>
+          <Text variant="secondary" size="sm">The button is named "Settings" by its aria-label; the tooltip adds a description.</Text>
+        </div>
+      </section>
+      <section className="pg-panel">
+        <Heading level={2} size="lg">Delays, focus only and disabled</Heading>
+        <div className="pg-row">
+          <TooltipTrigger delay={0} closeDelay={0}><Button variant="neutral">No delay</Button><Tooltip>Opens and closes at once</Tooltip></TooltipTrigger>
+          <TooltipTrigger delay={1000} closeDelay={1000}><Button variant="neutral">Slow</Button><Tooltip>One second each way</Tooltip></TooltipTrigger>
+          <TooltipTrigger trigger="focus"><Button variant="neutral">Focus only</Button><Tooltip>Keyboard focus only</Tooltip></TooltipTrigger>
+          <TooltipTrigger isDisabled><Button variant="neutral">Disabled tooltip</Button><Tooltip>Never shown</Tooltip></TooltipTrigger>
+        </div>
+      </section>
+      <section className="pg-panel">
+        <Heading level={2} size="lg">Controlled</Heading>
+        <div className="pg-row">
+          <TooltipTrigger isOpen={open} onOpenChange={setOpen}><Button variant="neutral">Controlled</Button><Tooltip>{open ? 'Open' : 'Closed'}</Tooltip></TooltipTrigger>
+          <Button onPress={() => setOpen((v) => !v)}>Toggle</Button>
+          <Text variant="secondary" size="sm" data-testid="tip-state">{open ? 'state: open' : 'state: closed'}</Text>
+        </div>
+      </section>
+    </>
   );
 }
 
@@ -227,5 +268,6 @@ export const sections: readonly Section[] = [
   { id: 'button', title: 'Button', render: () => <Buttons /> },
   { id: 'input', title: 'Input', render: () => <Inputs /> },
   { id: 'text-field', title: 'TextField', render: () => <TextFields /> },
+  { id: 'tooltip', title: 'Tooltip', render: () => <Tooltips /> },
   { id: 'scopes', title: 'Nested scopes and modes', render: () => <Scopes /> },
 ];

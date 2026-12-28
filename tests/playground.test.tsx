@@ -179,3 +179,21 @@ describe('playground shell', () => {
     expect(ids.some((id) => id.startsWith('lab'))).toBe(false);
   });
 });
+
+describe('Tooltip playground', () => {
+  it('shows tooltips on focus, names the icon-only trigger by aria-label, and controls one from state', async () => {
+    const user = userEvent.setup();
+    location.hash = '#tooltip';
+    render(<Playground />);
+    expect(screen.getByRole('button', { name: 'Settings' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Toggle' }));
+    expect([screen.getByRole('tooltip').textContent, screen.getByTestId('tip-state').textContent]).toEqual(['Open', 'state: open']);
+    await user.click(screen.getByRole('button', { name: 'Toggle' }));
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    screen.getByRole('button', { name: 'Settings' }).focus();
+    await user.tab({ shift: true });
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Settings', description: 'Open settings' })).toBeTruthy();
+  });
+});
+
