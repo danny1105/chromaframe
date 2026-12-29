@@ -5,9 +5,8 @@ import { withClass } from '../../internal/class-name.js';
 import { useWarnOnce } from '../../runtime/dev.js';
 import { FieldLabel, FieldMessages } from '../field/index.js';
 
-// `name`, `form`, `autoComplete`, `validate` and `validationBehavior` arrive with E07-S06b-2 together with their form tests. Multiple selection is
-// not offered, and neither are groups or sections yet.
-type NotYet = 'label' | 'description' | 'errorMessage' | 'name' | 'form' | 'autoComplete' | 'validate' | 'validationBehavior' | 'selectionMode' | 'selectedKey' | 'defaultSelectedKey' | 'onSelectionChange' | 'children' | 'items';
+// Multiple selection is not offered, and neither are groups or sections yet.
+type NotYet = 'label' | 'description' | 'errorMessage' | 'selectionMode' | 'selectedKey' | 'defaultSelectedKey' | 'onSelectionChange' | 'children' | 'items';
 
 /** Any renderable label. `Exclude` removes `null`, `undefined` and booleans, but cannot remove `''` from `string`: blank strings (empty or whitespace only) are ignored at runtime. */
 type LabelNode = Exclude<ReactNode, null | undefined | boolean | ''>;
@@ -30,6 +29,11 @@ const isBlank = (value: unknown) => typeof value !== 'string' || value.trim() ==
 /**
  * A single-selection select on React Aria's Select: an optional label, a trigger showing the value or `placeholder`, a popover list of
  * `SelectItem`s, and a description and error message. `isRequired` shows a marker beside the label and `isInvalid` styles the trigger and shows the error message.
+ * Forms use React Aria's native validation by default: `name` submits the selected item `id` (an empty string for none), `form` associates a select
+ * that sits outside its form, `autoComplete` is passed to the native control, `isDisabled` leaves it out of the data, and an empty `isRequired`
+ * select or a failing `validate` blocks submission, shows `errorMessage` (or the browser's message) and focuses the trigger. `validationBehavior="aria"`
+ * does not block submission (it only exposes state), so check the value yourself. With native validation a static `isInvalid` also blocks submission; with `"aria"` it shows the error and styling but the form still submits. A form reset restores
+ * `defaultValue` (or the placeholder); a controlled select reports the value it started with through `onChange` and the parent stays in charge.
  * `value`, `defaultValue` and `onChange` are React Aria's (an item `id`, or `null` for none), so it works controlled or uncontrolled. Open
  * An empty collection does not open the popover (React Aria's behaviour). `null` (or an omitted `defaultValue`) means no selection and shows the `placeholder`; a controlled parent clears the select with `value={null}`.
  * Open state is `isOpen`, `defaultOpen` and `onOpenChange`. Keyboard: Enter, Space and the arrow keys open it; arrows, Home, End and type-ahead
