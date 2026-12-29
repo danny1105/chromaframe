@@ -14,6 +14,7 @@ describe('playground shell', () => {
     expect(screen.getByRole('heading', { level: 2, name: sections[0]!.title })).toBeTruthy();
     expect(screen.getByTestId('effective').textContent).toBe('pitlane / dark');
     expect(screen.getByRole('combobox')).toBeTruthy();
+    expect(screen.getByText('Development preview — not production-ready')).toBeTruthy();
   });
 
   it('switches theme and keeps one layer that follows it', async () => {

@@ -2,6 +2,7 @@
 body { margin: 0; }
 .pg-root { min-height: 100vh; }
 .pg-toolbar { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; padding: 12px 24px; border-bottom: 1px solid var(--cin-color-border-default); background: var(--cin-color-surface-raised); }
+.pg-notice { color: var(--cin-color-text-secondary); }
 .pg-body { display: grid; grid-template-columns: 220px 1fr; gap: 24px; padding: 24px; }
 .pg-body > :not(nav) { min-width: 0; }
 .pg-body nav { display: flex; flex-direction: column; gap: 4px; }

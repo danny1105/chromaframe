@@ -1,0 +1,118 @@
+name: Pages
+
+# Deploys the compiled playground (demo/dist only) for a commit whose CI passed. ADR 0004 section 3a. ci.yml is unchanged.
+# Only successful CI push runs on main of this repository start it. There is no manual trigger, so CI cannot be bypassed.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+env:
+  SHA: ${{ github.event.workflow_run.head_sha }} # the exact commit CI verified, never "latest main"
+
+jobs:
+  gate:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      proceed: ${{ steps.tip.outputs.proceed }}
+    steps:
+      # Run order is not commit order: only the current tip of main is deployed, so an older run can never replace a newer deployment.
+      # A commit that is no longer the tip is skipped; the tip's own CI run deploys it.
+      - id: tip
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [ "$tip" = "$SHA" ]; then echo "proceed=true" >> "$GITHUB_OUTPUT"; else echo "::notice::$SHA is not the tip of main ($tip); not deployed"; echo "proceed=false" >> "$GITHUB_OUTPUT"; fi
+
+  build:
+    needs: gate
+    if: needs.gate.outputs.proceed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      index_sha256: ${{ steps.check.outputs.index_sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: node demo/prepare.mjs
+      # The base path comes from the repository name, not from a hard-coded string; local development keeps Vite's default base.
+      - run: npx vite build demo --base "/${GITHUB_REPOSITORY#*/}/"
+      - run: printf '{"sha":"%s"}\n' "$SHA" > demo/dist/build.json
+      - id: check
+        run: node scripts/check-pages.mjs build demo/dist "/${GITHUB_REPOSITORY#*/}/" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: demo/dist
+
+  # The only job with deployment privileges. It checks out nothing and runs no repository code.
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false # deployments are serialised, never cancelled half-way
+    outputs:
+      deployed: ${{ steps.fresh.outputs.proceed }}
+      page_url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      # Queueing can take a while: confirm again, just before publishing, that this is still the tip of main.
+      - id: fresh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [ "$tip" = "$SHA" ]; then echo "proceed=true" >> "$GITHUB_OUTPUT"; else echo "::notice::$SHA is no longer the tip of main ($tip); not deployed"; echo "proceed=false" >> "$GITHUB_OUTPUT"; fi
+      - id: deployment
+        if: steps.fresh.outputs.proceed == 'true'
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  # Read-only again: proves the live site serves the build that was just published (bounded retries for publication delay).
+  verify:
+    needs: [build, deploy]
+    if: needs.deploy.outputs.deployed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: node scripts/check-pages.mjs live "$PAGE_URL" "$SHA" "$INDEX_SHA256"
+        env:
+          PAGE_URL: ${{ needs.deploy.outputs.page_url }}
+          INDEX_SHA256: ${{ needs.build.outputs.index_sha256 }}
