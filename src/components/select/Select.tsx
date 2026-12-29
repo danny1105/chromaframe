@@ -21,9 +21,11 @@ const isBlank = (value: unknown) => typeof value !== 'string' || value.trim() ==
 /**
  * A single-selection select on React Aria's Select: a trigger showing the value or `placeholder`, and a popover list of `SelectItem`s.
  * `value`, `defaultValue` and `onChange` are React Aria's (an item `id`, or `null` for none), so it works controlled or uncontrolled. Open
- * `null` (or an omitted `defaultValue`) means no selection and shows the `placeholder`; a controlled parent clears the select with `value={null}`.
+ * An empty collection does not open the popover (React Aria's behaviour). `null` (or an omitted `defaultValue`) means no selection and shows the `placeholder`; a controlled parent clears the select with `value={null}`.
  * Open state is `isOpen`, `defaultOpen` and `onOpenChange`. Keyboard: Enter, Space and the arrow keys open it; arrows, Home, End and type-ahead
- * move; Enter or Space select; Escape closes and returns focus to the trigger. `className`, `style` and `ref` apply to the root element.
+ * move; Enter or Space select; Escape closes and returns focus to the trigger. Tab and
+ * Shift+Tab do nothing while the list is open (measured in Chromium: it stays open, focus stays on the option, nothing is committed), so
+ * choose with Enter or Space, or dismiss with Escape. `className`, `style` and `ref` apply to the root element.
  */
 export const Select = forwardRef(function Select<T extends object>({ size = 'md', items, children, className, ...props }: SelectProps<T>, ref: ForwardedRef<HTMLDivElement>) {
   const warn = useWarnOnce();

@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Playground } from '../demo/playground.js';
@@ -243,5 +243,20 @@ describe('Select playground', () => {
     render(<Playground />);
     await userEvent.setup().click(screen.getByRole('button', { name: /Size lg/ }));
     expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual(['Alpha', 'Bravo']);
+  });
+
+  it('has states, a controlled select with Clear, edge cases and a select inside a dialog', async () => {
+    const user = userEvent.setup();
+    location.hash = '#select';
+    render(<Playground />);
+    expect(screen.getByRole('button', { name: /Disabled select/ }).hasAttribute('disabled')).toBe(true);
+    await user.click(screen.getByRole('button', { name: /Pit stop|Choose a stop|Pit lane/ }));
+    await user.click(await screen.findByRole('option', { name: 'Garage' }));
+    await waitFor(() => expect(screen.getByTestId('select-echo').textContent).toBe('value garage'));
+    await user.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(screen.getByTestId('select-echo').textContent).toBe('no value');
+    await user.click(screen.getByRole('button', { name: 'Open dialog with a Select' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Choose a tyre' })).getByRole('button', { name: /Tyre compound/ }));
+    expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual(['Soft', 'Medium', 'Hard']);
   });
 });

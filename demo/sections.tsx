@@ -341,7 +341,10 @@ function TextFields() {
 }
 
 function Selects() {
+  const [value, setValue] = useState<string | null>('pit');
+  const none: { id: string }[] = [];
   return (
+    <>
     <section className="pg-panel">
       <Heading level={2} size="lg">Sizes</Heading>
       <div className="pg-row">
@@ -350,6 +353,40 @@ function Selects() {
         ))}
       </div>
     </section>
+    <section className="pg-panel">
+      <Heading level={2} size="lg">States and value</Heading>
+      <Text id="select-stop-label">Pit stop</Text>
+      <div className="pg-row">
+        <Select aria-label="Disabled select" isDisabled placeholder="Disabled"><SelectItem id="a">Alpha</SelectItem></Select>
+        <Select aria-label="Disabled items" placeholder="Disabled items" disabledKeys={['b']}><SelectItem id="a">Alpha</SelectItem><SelectItem id="b">Bravo (disabled)</SelectItem></Select>
+        <Select aria-labelledby="select-stop-label" value={value} onChange={(key) => setValue(key as string | null)} placeholder="Choose a stop">
+          <SelectItem id="pit">Pit lane</SelectItem><SelectItem id="garage">Garage</SelectItem>
+        </Select>
+        <Button variant="neutral" onPress={() => setValue(null)}>Clear</Button>
+        <Text data-testid="select-echo">{value ? `value ${value}` : 'no value'}</Text>
+      </div>
+    </section>
+    <section className="pg-panel">
+      <Heading level={2} size="lg">Edge cases</Heading>
+      <div className="pg-row">
+        <Select aria-label="Empty collection" placeholder="Empty" items={none}>{(item) => <SelectItem id={item.id}>{item.id}</SelectItem>}</Select>
+        <Select aria-label="All disabled" placeholder="All disabled" disabledKeys={['a', 'b']}><SelectItem id="a">Alpha</SelectItem><SelectItem id="b">Bravo</SelectItem></Select>
+        <div data-testid="narrow" style={{ width: 140 }}>
+          <Select aria-label="Narrow container" defaultValue="long"><SelectItem id="long">A very long option label that does not fit in a narrow container</SelectItem><SelectItem id="b">Short</SelectItem></Select>
+        </div>
+      </div>
+    </section>
+    <section className="pg-panel">
+      <Heading level={2} size="lg">Select inside a dialog</Heading>
+      <DialogTrigger>
+        <Button variant="neutral">Open dialog with a Select</Button>
+        <Dialog title="Choose a tyre" description="The list stays usable above the modal.">
+          <Select aria-label="Tyre compound" placeholder="Compound"><SelectItem id="soft">Soft</SelectItem><SelectItem id="medium">Medium</SelectItem><SelectItem id="hard">Hard</SelectItem></Select>
+          <Button slot="close">Done</Button>
+        </Dialog>
+      </DialogTrigger>
+    </section>
+    </>
   );
 }
 

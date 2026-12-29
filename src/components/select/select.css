@@ -1,5 +1,6 @@
 @layer cin.components {
-  .cin-select { display: inline-flex; flex-direction: column; }
+  /* The 12rem floor lives on the root, where 100% means the parent: the root stops at a narrow container and the value truncates with an ellipsis. */
+  .cin-select { display: inline-flex; flex-direction: column; min-width: min(12rem, 100%); max-width: 100%; }
 
   .cin-select__trigger {
     box-sizing: border-box;
@@ -7,7 +8,6 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--cin-space-2);
-    min-width: 12rem;
     min-height: var(--cin-size-control-md);
     padding: 0 var(--cin-space-3);
     /* border-strong is the contract's component boundary (>= 3:1 on every surface), as for Input. */
