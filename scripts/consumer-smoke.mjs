@@ -1,0 +1,140 @@
+#!/usr/bin/env node
+// E04-S11a: packed-package consumer smoke test (ADR 0004 section 4, "Packed-package consumers"). Run with `npm run test:consumer`.
+// Builds the library, packs a real tarball and installs it into a throwaway React + TypeScript + Vite app OUTSIDE the repository. Every
+// check then reads the installed copy: no alias, symlink, workspace or repository-relative path. Not part of `test:scripts` or CI.
+// Network: `npm install` of the pinned react, react-dom, typescript, vite and type packages (npm cache is used when it has them).
+import { spawnSync } from 'node:child_process';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { findProblems } from './check-react-aria-dedupe.mjs';
+
+export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+export const PUBLIC_EXPORTS = ['Button', 'CinemaProvider', 'Dialog', 'DialogTrigger', 'Heading', 'Input', 'Select', 'SelectItem', 'Text', 'TextField', 'Tooltip', 'TooltipTrigger', 'meadowlight', 'pitlane', 'useCinema'];
+export const CSS_SUBPATHS = ['styles.css', 'tokens.css', 'themes/pitlane.css', 'themes/meadowlight.css'];
+export const BLOCKED = ['dist/index.js', 'dist/tokens/contract.js', 'dist/tokens/contrast.js', 'dist/tokens/themes/pitlane.js', 'dist/tokens/themes/meadowlight.js', 'dist/components/button/index.js', 'src/index.ts', 'themes/pitlane.js'];
+const PRIVATE = [[/sourceMappingURL/, 'a source map reference'], [/\/(Users|home)\/[\w.-]+\//, 'a local path'], [/[\w.+-]+@[\w-]+\.(com|org|net|io|dev)\b/, 'an email address'], [/-----BEGIN [A-Z ]*PRIVATE KEY/, 'a private key'], [/\bgh[pousr]_[A-Za-z0-9]{20,}/, 'a token']];
+// The environment is an allowlist: nothing from the outer npm run (npm_config_*, NODE_PATH) can steer the consumer's resolution.
+const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => /^(HOME|TMPDIR|npm_config_cache|SSL_CERT_FILE|NODE_EXTRA_CA_CERTS|(HTTPS?|NO)_PROXY|(https?|no)_proxy)$/.test(k)));
+env.PATH = `${dirname(process.execPath)}:/usr/bin:/bin:/usr/sbin:/sbin`;
+
+// Tarball entries (paths without the leading "package/"): only LICENSE, README, package.json and dist JS, declarations and CSS ship.
+export const inventoryProblems = (paths) => paths.flatMap((p) => /\.map$|\.tsbuildinfo$/.test(p) ? [`${p}: a source map or build info file`] : /^(LICENSE|README\.md|package\.json)$/.test(p) || /^dist\/.+\.(js|d\.ts|css)$/.test(p) ? [] : [`${p}: not an allowed package file`]);
+export const privateFindings = (text) => PRIVATE.filter(([re]) => re.test(text)).map(([, what]) => what);
+// Peer ranges of the form "^18.2 || ^19".
+export const satisfiesPeer = (range, version) => { const [maj, min] = version.split('.').map(Number); return range.split('||').some((r) => { const [a, b = '0'] = r.trim().replace('^', '').split('.'); return maj === Number(a) && min >= Number(b); }); };
+export const exportProblems = (names) => [...PUBLIC_EXPORTS.filter((n) => !names.includes(n)).map((n) => `missing export ${n}`), ...names.filter((n) => !PUBLIC_EXPORTS.includes(n)).map((n) => `unexpected export ${n}`)];
+export function withTemp(fn) { const dir = mkdtempSync(join(tmpdir(), 'cin-consumer-')); try { return fn(dir); } finally { rmSync(dir, { recursive: true, force: true }); } }
+
+const run = (cmd, args, cwd) => spawnSync(cmd, args, { cwd, env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+const must = (what, cmd, args, cwd) => { const r = run(cmd, args, cwd); if (r.status !== 0) throw new Error(`${what} failed (exit ${r.status})\n${(r.stdout + r.stderr).split('\n').slice(-25).join('\n')}`); return r; };
+const ok = (msg) => console.log(`  ok  ${msg}`);
+const assert = (cond, msg) => { if (!cond) throw new Error(msg); };
+const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]);
+// Every physical copy of a package under the consumer's node_modules, nested ones included.
+const copies = (nm, name) => existsSync(nm) ? readdirSync(nm).flatMap((entry) => (entry.startsWith('@') ? readdirSync(join(nm, entry)).map((s) => `${entry}/${s}`) : [entry]).flatMap((id) => [...(id === name ? [join(nm, id)] : []), ...copies(join(nm, id, 'node_modules'), name)])) : [];
+
+const MAIN = `import { createRoot } from 'react-dom/client';
+import { Button, CinemaProvider, Dialog, DialogTrigger, Heading, Input, Select, SelectItem, Text, TextField, Tooltip, TooltipTrigger, meadowlight, pitlane, useCinema, type ButtonProps, type Mode, type ThemeManifest } from 'chromaframe';
+// styles.css first on purpose: the layer order must not depend on the import order.
+import 'chromaframe/styles.css';
+import 'chromaframe/tokens.css';
+import 'chromaframe/themes/pitlane.css';
+import 'chromaframe/themes/meadowlight.css';
+
+const themes: Record<string, ThemeManifest> = { pitlane, meadowlight };
+const label: ButtonProps['variant'] = 'neutral';
+function Modes() { const { theme, mode, setMode } = useCinema(); const next: Mode = 'system'; return <Button variant={label} onPress={() => setMode(next)}>{theme.id}:{mode}</Button>; }
+// @ts-expect-error the declarations reject an unknown variant
+const rejected = <Button variant="nope">x</Button>;
+createRoot(document.getElementById('root')!).render(
+  <CinemaProvider theme={themes.meadowlight ?? pitlane}>
+    <Heading level={1}>Consumer</Heading><Text>body</Text><Modes />{rejected}
+    <Input aria-label="Name" /><TextField label="Project" isRequired />
+    <Select label="Tyre"><SelectItem id="soft">Soft</SelectItem></Select>
+    <TooltipTrigger><Button>Hint</Button><Tooltip>Tip</Tooltip></TooltipTrigger>
+    <DialogTrigger><Button>Open</Button><Dialog title="Dialog">Hello</Dialog></DialogTrigger>
+  </CinemaProvider>,
+);
+`;
+const PROBE = `const mod = await import('chromaframe');
+const code = (spec) => { try { import.meta.resolve(spec); return null; } catch (e) { return e.code ?? String(e); } };
+console.log(JSON.stringify({ names: Object.keys(mod), entry: import.meta.resolve('chromaframe'), css: ${JSON.stringify(CSS_SUBPATHS)}.map((s) => import.meta.resolve('chromaframe/' + s)),
+  blocked: Object.fromEntries(${JSON.stringify(BLOCKED)}.map((s) => [s, code('chromaframe/' + s)])), pkg: import.meta.resolve('chromaframe/package.json') }));
+`;
+
+function main() {
+  const lib = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+  const dev = lib.devDependencies; const npm = join(dirname(process.execPath), 'npm');
+  if (!process.argv.includes('--skip-build')) { must('build', npm, ['run', 'build'], ROOT); ok('built the library'); }
+  withTemp((tmp) => {
+    for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, () => { rmSync(tmp, { recursive: true, force: true }); process.exit(130); });
+    assert(!realpathSync(tmp).startsWith(ROOT + sep), 'the consumer must live outside the repository');
+    const pack = join(tmp, 'pack'); const app = join(tmp, 'app'); mkdirSync(pack); mkdirSync(join(app, 'src'), { recursive: true });
+    // 1. A real tarball and its inventory.
+    const packed = JSON.parse(must('npm pack', npm, ['pack', '--ignore-scripts', '--json', '--pack-destination', pack], ROOT).stdout)[0];
+    const tgz = join(pack, packed.filename);
+    const listed = must('tar -t', 'tar', ['-tzf', tgz], ROOT).stdout.split('\n').filter((l) => l && !l.endsWith('/')).map((l) => l.replace(/^package\//, '')).sort();
+    const problems = inventoryProblems(listed); assert(problems.length === 0, `tarball inventory:\n${problems.join('\n')}`);
+    mkdirSync(join(tmp, 'x')); must('tar -x', 'tar', ['-xzf', tgz, '-C', join(tmp, 'x')], ROOT);
+    const leaks = walk(join(tmp, 'x')).flatMap((f) => privateFindings(readFileSync(f, 'utf8')).map((w) => `${f.split(`${sep}package${sep}`)[1]}: ${w}`));
+    assert(leaks.length === 0, `private material in the tarball:\n${leaks.join('\n')}`);
+    ok(`tarball ${packed.filename}: ${listed.length} files, ${packed.size} bytes; only dist JS, declarations and CSS plus LICENSE, README and package.json; no source maps or private material`);
+    if (process.env.CIN_VERBOSE) console.log(listed.map((p) => `        ${p}`).join('\n'));
+    // 2. Install the tarball into a clean app with the already approved versions.
+    const pins = { react: dev.react, 'react-dom': dev['react-dom'], '@types/react': dev['@types/react'], '@types/react-dom': dev['@types/react-dom'], typescript: dev.typescript, vite: dev.vite };
+    writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'consumer', private: true, type: 'module', dependencies: { ...pins, chromaframe: `file:${tgz}` } }, null, 2));
+    const install = must('npm install', npm, ['install', '--ignore-scripts', '--no-audit', '--no-fund', '--prefer-offline'], app);
+    assert(!/ERESOLVE|peer dep|unmet peer/i.test(install.stdout + install.stderr), `peer dependency warnings:\n${install.stderr}`);
+    const nm = join(app, 'node_modules'); const installed = join(nm, 'chromaframe');
+    assert(lstatSync(installed).isDirectory() && !lstatSync(installed).isSymbolicLink(), 'chromaframe must be a real directory, not a symlink');
+    assert(realpathSync(installed) === join(realpathSync(app), 'node_modules', 'chromaframe'), 'chromaframe must resolve inside the consumer');
+    const lock = JSON.parse(readFileSync(join(app, 'package-lock.json'), 'utf8')); const entry = lock.packages['node_modules/chromaframe'];
+    assert(entry && !entry.link && /\.tgz$/.test(entry.resolved) && entry.integrity, 'the lockfile must record an installed tarball, not a link');
+    const version = (name) => JSON.parse(readFileSync(join(nm, name, 'package.json'), 'utf8')).version;
+    const versions = Object.fromEntries(['chromaframe', 'react', 'react-dom', 'react-aria', 'react-aria-components', 'react-stately', 'typescript', 'vite', '@types/react', '@types/react-dom'].map((n) => [n, version(n)]));
+    assert(versions['react-aria'] === lib.dependencies['react-aria'] && versions['react-aria-components'] === lib.dependencies['react-aria-components'], 'React Aria resolved to a different version than the library pins');
+    const peers = JSON.parse(readFileSync(join(installed, 'package.json'), 'utf8')).peerDependencies;
+    for (const [name, range] of Object.entries(peers)) assert(satisfiesPeer(range, versions[name]), `${name}@${versions[name]} does not satisfy the peer range ${range}`);
+    for (const name of ['react', 'react-dom', 'react-aria', 'react-aria-components', 'react-stately']) assert(copies(nm, name).length === 1, `${name}: ${copies(nm, name).length} physical copies`);
+    assert(findProblems(lock).length === 0, 'the consumer lockfile has duplicate React Aria packages');
+    ok(`installed as a real directory from the tarball; peers satisfied; one copy each of react, react-dom, react-aria, react-aria-components, react-stately (${Object.entries(versions).map(([n, v]) => `${n} ${v}`).join(', ')})`);
+    // 3. Runtime resolution: exports, CSS subpaths, blocked deep imports (Node ESM, from the installed copy).
+    writeFileSync(join(app, 'probe.mjs'), PROBE);
+    const probe = JSON.parse(must('probe', process.execPath, ['probe.mjs'], app).stdout);
+    const inside = (url) => fileURLToPath(url).startsWith(`${join(realpathSync(app), 'node_modules', 'chromaframe')}${sep}`);
+    const names = probe.names.sort(); const bad = exportProblems(names); assert(bad.length === 0, bad.join('; '));
+    assert([probe.entry, probe.pkg, ...probe.css].every(inside), 'a public specifier resolved outside the installed package');
+    for (const [spec, c] of Object.entries(probe.blocked)) assert(c === 'ERR_PACKAGE_PATH_NOT_EXPORTED', `chromaframe/${spec} was not blocked (${c})`);
+    for (const [i, s] of CSS_SUBPATHS.entries()) assert(readFileSync(fileURLToPath(probe.css[i])).equals(readFileSync(join(tmp, 'x/package/dist', s))), `chromaframe/${s} differs from the tarball`);
+    ok(`all ${names.length} public exports (${names.join(', ')}), ${CSS_SUBPATHS.length} CSS subpaths (${CSS_SUBPATHS.join(', ')}), package.json; ${BLOCKED.length} deep imports blocked`);
+    // 4. Strict TypeScript against the packaged declarations, plus a negative probe through the type resolver.
+    writeFileSync(join(app, 'src/main.tsx'), MAIN);
+    writeFileSync(join(app, 'src/env.d.ts'), '/// <reference types="vite/client" />\n'); // the standard Vite template file; it declares CSS side-effect imports, which TypeScript 7 otherwise reports (TS2882)
+    writeFileSync(join(app, 'src/blocked.ts'), "import 'chromaframe/dist/tokens/contract.js';\n");
+    const base = { target: 'ES2022', lib: ['ES2023', 'DOM', 'DOM.Iterable'], module: 'ESNext', moduleResolution: 'Bundler', jsx: 'react-jsx', strict: true, isolatedModules: true, verbatimModuleSyntax: true, skipLibCheck: false, types: [], noEmit: true };
+    writeFileSync(join(app, 'tsconfig.json'), JSON.stringify({ compilerOptions: base, include: ['src/main.tsx', 'src/env.d.ts'] }));
+    writeFileSync(join(app, 'tsconfig.blocked.json'), JSON.stringify({ compilerOptions: base, include: ['src/blocked.ts'] }));
+    const tsc = join(nm, '.bin/tsc');
+    must('strict tsc', tsc, ['-p', 'tsconfig.json'], app);
+    const blocked = run(tsc, ['-p', 'tsconfig.blocked.json'], app);
+    assert(blocked.status !== 0 && /chromaframe\/dist\/tokens\/contract\.js/.test(blocked.stdout), 'TypeScript resolved an internal deep import');
+    ok('strict TypeScript (skipLibCheck: false) compiles every public export and rejects an invalid prop; an internal deep import does not type-resolve');
+    // 5. A production build with Vite, then the cascade layers and both production themes in the generated CSS.
+    writeFileSync(join(app, 'index.html'), '<!doctype html><html><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>\n');
+    must('vite build', join(nm, '.bin/vite'), ['build'], app);
+    const css = walk(join(app, 'dist/assets')).filter((f) => f.endsWith('.css')).map((f) => readFileSync(f, 'utf8')).join('\n');
+    const js = walk(join(app, 'dist/assets')).filter((f) => f.endsWith('.js')).map((f) => readFileSync(f, 'utf8')).join('\n');
+    for (const [re, what] of [[/@layer\s+cin\.components\s*\{/, 'the components layer'], [/@layer\s+cin\.tokens\s*\{/, 'the tokens layer'], [/data-cin-theme=["']?pitlane/, 'the Pitlane theme'], [/data-cin-theme=["']?meadowlight/, 'the Meadowlight theme'], [/data-cin-mode=["']?dark/, 'the dark mode selector'], [/\.cin-button/, 'component rules']]) assert(re.test(css), `built CSS lacks ${what}; layer statements found: ${(css.match(/@layer[^{;]*[{;]/g) ?? []).slice(0, 12).join(" ")}`);
+    // The source order statement may be minified away; what matters is that the first appearance order still puts tokens below components.
+    assert(css.search(/@layer\s+cin\.tokens\s*\{/) < css.search(/@layer\s+cin\.components\s*\{/), 'cin.components comes before cin.tokens in the built CSS (layer order depends on import order)');
+    assert(privateFindings(css + js).length === 0, 'the built application carries private material');
+    ok(`vite build: ${(css.length / 1024).toFixed(1)} kB CSS with cin.tokens and cin.components layers, Pitlane and Meadowlight themes and component rules`);
+    console.log('consumer smoke test passed; temporary files removed');
+  });
+}
+
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+  try { main(); } catch (error) { console.error(`consumer smoke test FAILED: ${error.message}`); process.exitCode = 1; }
+}
