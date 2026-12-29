@@ -122,6 +122,29 @@ describe('Select forms: reset', () => {
   });
 });
 
+describe('Select forms: controlled reset submits what is displayed', () => {
+  // The parent changes the value on its own, then the form is reset and submitted: the data must match the trigger in both cases.
+  it.each([[true, 'soft', 'Soft'], [false, 'hard', 'Hard']])('parent accepts the reset report: %s', async (follow, submitted, shown) => {
+    const user = userEvent.setup();
+    const sent: Record<string, FormDataEntryValue>[] = [];
+    function Parent() {
+      const [value, setValue] = useState<string | null>('soft');
+      return (
+        <Form sent={sent}>
+          <Tyre value={value} onChange={(key) => { if (follow) setValue(key as string | null); }} />
+          <button type="button" onClick={() => setValue('hard')}>Parent sets hard</button>
+        </Form>
+      );
+    }
+    render(<Parent />);
+    await user.click(screen.getByRole('button', { name: 'Parent sets hard' }));
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    expect([sent, trigger().textContent, hidden().value]).toEqual([[{ tyre: 'hard' }, { tyre: submitted }], expect.stringContaining(shown), submitted]);
+  });
+});
+
 describe('Select forms: validate and validationBehavior', () => {
   const noHard = (key: unknown) => (key === 'hard' ? 'Hard tyres are not allowed.' : null);
 
@@ -147,6 +170,18 @@ describe('Select forms: validate and validationBehavior', () => {
     render(<Form sent={sent}><Tyre isRequired validationBehavior="aria" /></Form>);
     await user.click(screen.getByRole('button', { name: 'Send' }));
     expect([native, sent, trigger().hasAttribute('data-invalid'), hidden().required]).toEqual([[0, true, true], [{ tyre: '' }], false, false]);
+  });
+
+  it('a static isInvalid blocks submission in native mode and only shows the error in aria mode', async () => {
+    const user = userEvent.setup();
+    const sent: Record<string, FormDataEntryValue>[] = [];
+    const { unmount } = render(<Form sent={sent}><Tyre isInvalid errorMessage="Not allowed." defaultValue="soft" validationBehavior="native" /></Form>);
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    const native = [sent.length, screen.getByText('Not allowed.') !== null];
+    unmount();
+    render(<Form sent={sent}><Tyre isInvalid errorMessage="Not allowed." defaultValue="soft" validationBehavior="aria" /></Form>);
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    expect([native, sent, screen.getByText('Not allowed.') !== null, trigger().hasAttribute('data-invalid')]).toEqual([[0, true], [{ tyre: 'soft' }], true, true]);
   });
 });
 

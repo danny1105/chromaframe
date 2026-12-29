@@ -32,7 +32,7 @@ const isBlank = (value: unknown) => typeof value !== 'string' || value.trim() ==
  * Forms use React Aria's native validation by default: `name` submits the selected item `id` (an empty string for none), `form` associates a select
  * that sits outside its form, `autoComplete` is passed to the native control, `isDisabled` leaves it out of the data, and an empty `isRequired`
  * select or a failing `validate` blocks submission, shows `errorMessage` (or the browser's message) and focuses the trigger. `validationBehavior="aria"`
- * does not block submission (it only exposes state), so check the value yourself. A static `isInvalid` also blocks submission. A form reset restores
+ * does not block submission (it only exposes state), so check the value yourself. With native validation a static `isInvalid` also blocks submission; with `"aria"` it shows the error and styling but the form still submits. A form reset restores
  * `defaultValue` (or the placeholder); a controlled select reports the value it started with through `onChange` and the parent stays in charge.
  * `value`, `defaultValue` and `onChange` are React Aria's (an item `id`, or `null` for none), so it works controlled or uncontrolled. Open
  * An empty collection does not open the popover (React Aria's behaviour). `null` (or an omitted `defaultValue`) means no selection and shows the `placeholder`; a controlled parent clears the select with `value={null}`.
