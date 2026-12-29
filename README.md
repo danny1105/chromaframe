@@ -8,6 +8,7 @@ A React + TypeScript UI component library and design system where curated, film-
 - License: MIT (see [`LICENSE`](LICENSE) for the copyright notice). MIT does not replace the licenses of third-party dependencies or assets.
 - Plan: see [`epic.md`](epic.md) (single authoritative plan) and [`docs/README.md`](docs/README.md) (which documents are approved, proposed or historical).
 - Contributing: see [`CONTRIBUTING.md`](CONTRIBUTING.md).
+- Live playground (development preview, not production-ready): <https://danny1105.github.io/chromaframe/>. It is rebuilt from `main` after each successful CI run.
 
 ## Using the development preview
 

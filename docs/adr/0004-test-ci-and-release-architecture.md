@@ -51,6 +51,18 @@ Job names `check` and `scripts-node22` are stable identifiers, so that required 
 
 **Explicitly not in E04-S02:** lint (section 5), the PR size check (E01-S08), the component harness (E04-S03), bundle budgets (E04-S04), consumer fixtures (E04-S05), browser tests, visual regression, release workflow.
 
+## 3a. Amendment: Pages deployment workflow (owner-approved 2026-12-29, E06-S05)
+`ci.yml` is unchanged and still only checks. A second workflow, `.github/workflows/pages.yml`, deploys the playground (`demo/dist` only) to GitHub Pages. These are the only exceptions to section 3:
+
+| Topic | Contract |
+|---|---|
+| Trigger | `workflow_run` of `CI`, completed, successful `push` run on `main` of this repository only. No manual, schedule or pull-request trigger, so CI cannot be bypassed. The exact `head_sha` CI verified is checked out |
+| Ordering | Run order is not commit order. A commit is deployed only while it is still the tip of `main`, checked before building and again just before publishing, so an older run cannot replace a newer deployment. The workflow is serialised in concurrency group `pages` with `queue: max` (documented at workflow level): pending runs are kept first in first out and never replaced, because the default `queue: single` lets a late older run cancel a newer pending one and then skip itself. Running deployments are not cancelled |
+| Permissions | Workflow level `{}`. `gate`, `build` and `verify` have `contents: read`. Only `deploy` has `pages: write` and `id-token: write`; it checks out nothing and runs no repository code |
+| Actions | Beyond checkout and setup-node: `actions/upload-pages-artifact` and `actions/deploy-pages`, by full SHA with the verified release in a comment. `actions/configure-pages` is not used: it needs `pages: write` in the build job, and the base path comes from `GITHUB_REPOSITORY` |
+| Content | Only `demo/dist` is uploaded. `scripts/check-pages.mjs build` rejects any file other than `index.html`, `build.json` and `assets/*.js|css`, source maps, private patterns and asset URLs outside the base path |
+| Live check | After publishing, `check-pages.mjs live` retries a bounded number of times until `build.json` carries the deployed SHA and the canonical root, `index.html` and every asset match the build. A different SHA that GitHub reports as ahead is a newer deployment and counts as success; any other mismatch is retried, then fails |
+
 ## 4. Later test and verification layers (direction only; each story confirms its own details)
 | Layer | Direction | Decided in |
 |---|---|---|

@@ -10,6 +10,7 @@ function Toolbar({ themeId, onTheme }: { themeId: string; onTheme: (id: string) 
   return (
     <header className="pg-toolbar">
       <strong>ChromaFrame playground</strong>
+      <small className="pg-notice">Development preview — not production-ready</small>
       <label>
         Theme{' '}
         <select value={themeId} onChange={(e) => onTheme(e.target.value)}>
