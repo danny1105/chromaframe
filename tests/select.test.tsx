@@ -39,7 +39,7 @@ describe('Select trigger', () => {
     const ui = <CinemaProvider theme={pitlane}><Select aria-label="  " aria-labelledby="">{items}</Select></CinemaProvider>;
     const { rerender } = render(ui);
     rerender(ui);
-    expect(warn.mock.calls.filter((c) => String(c[0]).includes('A Select needs an aria-label'))).toHaveLength(1);
+    expect(warn.mock.calls.filter((c) => String(c[0]).includes('A Select needs a label'))).toHaveLength(1);
     const root = document.querySelector('.cin-select')!;
     expect([root.getAttribute('aria-label'), root.getAttribute('aria-labelledby'), rawTrigger().getAttribute('aria-label')]).toEqual([null, null, null]);
     expect(rawTrigger().getAttribute('aria-labelledby')).not.toMatch(/^\s*$/);
