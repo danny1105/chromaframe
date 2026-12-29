@@ -17,7 +17,7 @@ The film is *Midsommar* (2019), cinematography by Pawel Pogorzelski. Evidence is
 - **Film semantics are not UI semantics.** Yellow, blue and gold are death and ritual signals in the film (M5, M6), so they are not used for success, warning or info. Green marks ceremony in the film and is the brand and primary action colour here by design; danger is a separate crimson (light) and coral (dark), never green.
 
 ## 3. Primitives
-Hex for review, OKLCH (lightness / chroma / hue) for authoring; all are inside the sRGB gamut. Names describe the colour, not its use. Values are the exact ones the generator received.
+Hex for review, OKLCH (lightness / chroma / hue) for authoring; all are inside the sRGB gamut. Names describe the colour, not its use. OKLCH is the source of truth and is the exact value the generator receives; the hex is derived from it and is within 1/255 per channel of the hex proposed in the preview, except `light-crimson` (#B22820 here, #B3261E proposed: its chroma was trimmed by 1.5 percent to stay inside the sRGB gamut). Every primitive was authored as hex and converted, except the light scrim, which was authored directly in OKLCH.
 
 ### Light (default)
 | Primitive | Hex | OKLCH (L / C / h) |
@@ -39,11 +39,11 @@ Hex for review, OKLCH (lightness / chroma / hue) for authoring; all are inside t
 | `light-straw` | #EFE8CF | 0.9299 / 0.0333 / 94.06 |
 | `light-straw-hover` | #E6DDBD | 0.8964 / 0.0428 / 94.1 |
 | `light-straw-active` | #DCD1AB | 0.8599 / 0.0511 / 93.79 |
-| `light-crimson` | #B3261E | 0.5013 / 0.1756 / 28.7 |
+| `light-crimson` | #B22820 | 0.5013 / 0.1756 / 28.7 |
 | `light-plum` | #6B2748 | 0.3832 / 0.1026 / 352.94 |
 | `light-meadow` | #E8EDD0 | 0.9347 / 0.038 / 115.09 |
 | `light-blush` | #F6DCE3 | 0.9177 / 0.0296 / 359.54 |
-| `light-scrim` | #26281C at 50% | 0.2 / 0.02 / 110 (alpha 0.5) |
+| `light-scrim` | #16170C at 50% | 0.2 / 0.02 / 110 (alpha 0.5) |
 
 ### Dark
 | Primitive | Hex | OKLCH (L / C / h) |
