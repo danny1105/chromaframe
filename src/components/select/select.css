@@ -1,6 +1,6 @@
 @layer cin.components {
   /* The 12rem floor lives on the root, where 100% means the parent: the root stops at a narrow container and the value truncates with an ellipsis. */
-  .cin-select { display: inline-flex; flex-direction: column; min-width: min(12rem, 100%); max-width: 100%; }
+  .cin-select { display: inline-flex; flex-direction: column; min-width: min(12rem, 100%); max-width: 100%; gap: var(--cin-space-1); }
 
   .cin-select__trigger {
     box-sizing: border-box;
@@ -23,6 +23,7 @@
   }
   .cin-select__trigger[data-size='sm'] { min-height: var(--cin-size-control-sm); padding: 0 var(--cin-space-2); font-size: var(--cin-text-sm); }
   .cin-select__trigger[data-size='lg'] { min-height: var(--cin-size-control-lg); padding: 0 var(--cin-space-4); font-size: var(--cin-text-lg); }
+  .cin-select__trigger[data-invalid] { border-color: var(--cin-color-status-danger-border); }
   .cin-select__trigger[data-focus-visible] {
     outline: var(--cin-focus-ring-width) solid var(--cin-color-focus-ring);
     outline-offset: 2px;

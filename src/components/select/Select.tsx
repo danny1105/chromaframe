@@ -1,25 +1,35 @@
 'use client';
 import { forwardRef, type ForwardedRef, type ReactElement, type ReactNode, type Ref } from 'react';
-import { Button, ListBox, ListBoxItem, Popover, Select as AriaSelect, SelectValue, type ListBoxItemProps, type SelectProps as AriaSelectProps } from 'react-aria-components';
+import { Button, ListBox, ListBoxItem, Popover, Select as AriaSelect, SelectValue, type FieldErrorProps, type ListBoxItemProps, type SelectProps as AriaSelectProps } from 'react-aria-components';
 import { withClass } from '../../internal/class-name.js';
 import { useWarnOnce } from '../../runtime/dev.js';
+import { FieldLabel, FieldMessages } from '../field/index.js';
 
-// Field-related props (label, description, errorMessage, name, form, autoComplete, required and validation) arrive with E07-S06b together with their
-// behaviour. Multiple selection is not offered, and neither are groups or sections yet.
-type NotYet = 'label' | 'description' | 'errorMessage' | 'name' | 'form' | 'autoComplete' | 'isRequired' | 'isInvalid' | 'validate' | 'validationBehavior' | 'selectionMode' | 'selectedKey' | 'defaultSelectedKey' | 'onSelectionChange' | 'children' | 'items';
+// `name`, `form`, `autoComplete`, `validate` and `validationBehavior` arrive with E07-S06b-2 together with their form tests. Multiple selection is
+// not offered, and neither are groups or sections yet.
+type NotYet = 'label' | 'description' | 'errorMessage' | 'name' | 'form' | 'autoComplete' | 'validate' | 'validationBehavior' | 'selectionMode' | 'selectedKey' | 'defaultSelectedKey' | 'onSelectionChange' | 'children' | 'items';
 
-/** A select needs an accessible name until a visible label exists: `aria-label` or `aria-labelledby`. */
+/** Any renderable label except the values that render nothing (`null`, `undefined`, booleans, `''`). */
+type LabelNode = Exclude<ReactNode, null | undefined | boolean | ''>;
+type FieldName = { label: LabelNode } | { 'aria-label': string } | { 'aria-labelledby': string };
+
+/** A select needs an accessible name: a visible `label`, or `aria-label` or `aria-labelledby`. */
 export type SelectProps<T extends object = object> = Omit<AriaSelectProps<T, 'single'>, NotYet> & {
+  label?: LabelNode;
+  description?: ReactNode;
+  /** Shown while the select is invalid. */
+  errorMessage?: FieldErrorProps['children'];
   /** Dynamic options; `children` is then a function from an item to a `SelectItem`. */
   items?: Iterable<T>;
   children: ReactNode | ((item: T) => ReactNode);
   size?: 'sm' | 'md' | 'lg';
-} & ({ 'aria-label': string } | { 'aria-labelledby': string });
+} & FieldName;
 
 const isBlank = (value: unknown) => typeof value !== 'string' || value.trim() === '';
 
 /**
- * A single-selection select on React Aria's Select: a trigger showing the value or `placeholder`, and a popover list of `SelectItem`s.
+ * A single-selection select on React Aria's Select: an optional label, a trigger showing the value or `placeholder`, a popover list of
+ * `SelectItem`s, and a description and error message. `isRequired` shows a marker beside the label and `isInvalid` styles the trigger and shows the error message.
  * `value`, `defaultValue` and `onChange` are React Aria's (an item `id`, or `null` for none), so it works controlled or uncontrolled. Open
  * An empty collection does not open the popover (React Aria's behaviour). `null` (or an omitted `defaultValue`) means no selection and shows the `placeholder`; a controlled parent clears the select with `value={null}`.
  * Open state is `isOpen`, `defaultOpen` and `onOpenChange`. Keyboard: Enter, Space and the arrow keys open it; arrows, Home, End and type-ahead
@@ -27,22 +37,30 @@ const isBlank = (value: unknown) => typeof value !== 'string' || value.trim() ==
  * Shift+Tab do nothing while the list is open (measured in Chromium: it stays open, focus stays on the option, nothing is committed), so
  * choose with Enter or Space, or dismiss with Escape. `className`, `style` and `ref` apply to the root element.
  */
-export const Select = forwardRef(function Select<T extends object>({ size = 'md', items, children, className, ...props }: SelectProps<T>, ref: ForwardedRef<HTMLDivElement>) {
+export const Select = forwardRef(function Select<T extends object>({ size = 'md', label, description, errorMessage, items, children, className, ...props }: SelectProps<T>, ref: ForwardedRef<HTMLDivElement>) {
   const warn = useWarnOnce();
   // Blank names are not forwarded: React Aria would otherwise name the trigger with an empty string instead of falling back.
   const { 'aria-label': rawLabel, 'aria-labelledby': rawLabelledBy } = props as { 'aria-label'?: string; 'aria-labelledby'?: string };
-  const label = isBlank(rawLabel) ? undefined : rawLabel;
+  const ariaLabel = isBlank(rawLabel) ? undefined : rawLabel;
   const labelledBy = isBlank(rawLabelledBy) ? undefined : rawLabelledBy;
-  if (!label && !labelledBy) warn('select-name', () => 'A Select needs an aria-label or an aria-labelledby.');
+  const hasLabel = label != null && typeof label !== 'boolean' && label !== '';
+  if (!hasLabel && !ariaLabel && !labelledBy) warn('select-name', () => 'A Select needs a label, an aria-label or an aria-labelledby.');
   return (
-    <AriaSelect {...props} aria-label={label} aria-labelledby={labelledBy} ref={ref} className={withClass('cin-select', className)}>
-      <Button className="cin-select__trigger" data-size={size}>
-        <SelectValue className="cin-select__value" />
-        <svg className="cin-select__chevron" viewBox="0 0 12 8" aria-hidden="true" focusable="false"><path d="M1 1.5 6 6.5 11 1.5" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>
-      </Button>
-      <Popover className="cin-select__popover">
-        <ListBox className="cin-select__list" items={items}>{children}</ListBox>
-      </Popover>
+    <AriaSelect {...props} aria-label={ariaLabel} aria-labelledby={labelledBy} ref={ref} className={withClass('cin-select', className)}>
+      {({ isRequired, isInvalid }) => (
+        <>
+          {hasLabel ? <FieldLabel isRequired={isRequired}>{label}</FieldLabel> : null}
+          {/* React Aria puts data-invalid on the root; the trigger needs it too so the border colour is one class and one attribute. */}
+          <Button className="cin-select__trigger" data-size={size} data-invalid={isInvalid || undefined}>
+            <SelectValue className="cin-select__value" />
+            <svg className="cin-select__chevron" viewBox="0 0 12 8" aria-hidden="true" focusable="false"><path d="M1 1.5 6 6.5 11 1.5" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>
+          </Button>
+          <FieldMessages description={description} errorMessage={errorMessage} />
+          <Popover className="cin-select__popover">
+            <ListBox className="cin-select__list" items={items}>{children}</ListBox>
+          </Popover>
+        </>
+      )}
     </AriaSelect>
   );
 }) as <T extends object>(props: SelectProps<T> & { ref?: Ref<HTMLDivElement> }) => ReactElement;

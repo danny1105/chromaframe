@@ -260,4 +260,17 @@ describe('Select playground', () => {
     await user.click(within(await screen.findByRole('dialog', { name: 'Choose a tyre' })).getByRole('button', { name: /Tyre compound/ }));
     expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual(['Soft', 'Medium', 'Hard']);
   });
+
+  it('has labelled Select fields: an empty required one blocks the example form, then submits once chosen', async () => {
+    const user = userEvent.setup();
+    location.hash = '#select';
+    render(<Playground />);
+    expect(screen.getByText('This mix is not allowed.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    expect([screen.getByTestId('select-sent').textContent, (await screen.findAllByText('Choose a compound.')).length]).toEqual(['not sent', 1]);
+    await user.click(screen.getByRole('button', { name: /Tyre compound/ }));
+    await user.click(await screen.findByRole('option', { name: 'Medium' }));
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    expect(screen.getByTestId('select-sent').textContent).toBe('sent');
+  });
 });

@@ -342,6 +342,7 @@ function TextFields() {
 
 function Selects() {
   const [value, setValue] = useState<string | null>('pit');
+  const [sent, setSent] = useState(false);
   const none: { id: string }[] = [];
   return (
     <>
@@ -352,6 +353,17 @@ function Selects() {
           <Select key={size} size={size} aria-label={`Size ${size}`} placeholder={`Size ${size}`}><SelectItem id="a">Alpha</SelectItem><SelectItem id="b">Bravo</SelectItem></Select>
         ))}
       </div>
+    </section>
+    <section className="pg-panel">
+      <Heading level={2} size="lg">Label, description and error</Heading>
+      <form className="pg-row" onSubmit={(event) => { event.preventDefault(); setSent(true); }} onReset={() => setSent(false)}>
+        <Select label="Tyre compound" description="Chosen for the next stint." isRequired errorMessage="Choose a compound." placeholder="Compound">
+          <SelectItem id="soft">Soft</SelectItem><SelectItem id="medium">Medium</SelectItem><SelectItem id="hard">Hard</SelectItem>
+        </Select>
+        <Button type="submit">Send</Button>
+        <Text data-testid="select-sent">{sent ? 'sent' : 'not sent'}</Text>
+      </form>
+      <Select label="Fuel mix" isInvalid errorMessage="This mix is not allowed." defaultValue="rich"><SelectItem id="rich">Rich</SelectItem><SelectItem id="lean">Lean</SelectItem></Select>
     </section>
     <section className="pg-panel">
       <Heading level={2} size="lg">States and value</Heading>
