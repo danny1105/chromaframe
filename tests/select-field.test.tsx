@@ -69,6 +69,7 @@ describe('Select field: accessible-name enforcement', () => {
   it.each([
     ['no name', {}],
     ['an empty label', { label: '' }],
+    ['a whitespace-only label', { label: '   ' }],
     ['a null label', { label: null }],
     ['a false label', { label: false }],
     ['a blank aria-label', { 'aria-label': '  ' }],
@@ -85,6 +86,28 @@ describe('Select field: accessible-name enforcement', () => {
     render(<><Select label="Tyre">{items}</Select><Select label="" aria-label="Compound">{items}</Select></>);
     expect(warn).not.toHaveBeenCalled();
     warn.mockRestore();
+  });
+});
+
+describe('Select field: whitespace-only labels', () => {
+  it('a whitespace-only label keeps a valid aria-label as the name and renders no label element', () => {
+    const warn = silently();
+    render(<Select label="   " aria-label="Compound">{items}</Select>);
+    expect([screen.getByRole('button', { name: /Compound/ }), document.querySelector('.cin-field__label'), warn.mock.calls.length]).toEqual([trigger(), null, 0]);
+    warn.mockRestore();
+  });
+
+  it('a whitespace-only label keeps a valid aria-labelledby as the name', () => {
+    const warn = silently();
+    render(<><span id="l">Stint</span><Select label={'\n\t '} aria-labelledby="l">{items}</Select></>);
+    expect([screen.getByRole('button', { name: /Stint/ }), document.querySelector('.cin-field__label'), warn.mock.calls.length]).toEqual([trigger(), null, 0]);
+    warn.mockRestore();
+  });
+
+  it('keeps zero and element labels, and trims nothing from a real label', () => {
+    render(<><Select label={0}>{items}</Select><Select label={<strong>Rich</strong>}>{items}</Select><Select label=" Tyre ">{items}</Select></>);
+    expect(document.querySelectorAll('.cin-field__label').length).toBe(3);
+    expect(screen.getByRole('button', { name: /Rich/ })).toBeTruthy();
   });
 });
 

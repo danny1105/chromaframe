@@ -9,7 +9,7 @@ import { FieldLabel, FieldMessages } from '../field/index.js';
 // not offered, and neither are groups or sections yet.
 type NotYet = 'label' | 'description' | 'errorMessage' | 'name' | 'form' | 'autoComplete' | 'validate' | 'validationBehavior' | 'selectionMode' | 'selectedKey' | 'defaultSelectedKey' | 'onSelectionChange' | 'children' | 'items';
 
-/** Any renderable label except the values that render nothing (`null`, `undefined`, booleans, `''`). */
+/** Any renderable label. `Exclude` removes `null`, `undefined` and booleans, but cannot remove `''` from `string`: blank strings (empty or whitespace only) are ignored at runtime. */
 type LabelNode = Exclude<ReactNode, null | undefined | boolean | ''>;
 type FieldName = { label: LabelNode } | { 'aria-label': string } | { 'aria-labelledby': string };
 
@@ -43,7 +43,7 @@ export const Select = forwardRef(function Select<T extends object>({ size = 'md'
   const { 'aria-label': rawLabel, 'aria-labelledby': rawLabelledBy } = props as { 'aria-label'?: string; 'aria-labelledby'?: string };
   const ariaLabel = isBlank(rawLabel) ? undefined : rawLabel;
   const labelledBy = isBlank(rawLabelledBy) ? undefined : rawLabelledBy;
-  const hasLabel = label != null && typeof label !== 'boolean' && label !== '';
+  const hasLabel = typeof label === 'string' ? !isBlank(label) : label != null && typeof label !== 'boolean';
   if (!hasLabel && !ariaLabel && !labelledBy) warn('select-name', () => 'A Select needs a label, an aria-label or an aria-labelledby.');
   return (
     <AriaSelect {...props} aria-label={ariaLabel} aria-labelledby={labelledBy} ref={ref} className={withClass('cin-select', className)}>
