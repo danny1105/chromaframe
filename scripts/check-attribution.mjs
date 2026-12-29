@@ -56,6 +56,7 @@ function main(argv) {
   const [mode, value] = argv;
   let problems;
   if (mode === '--message-file' || mode === '--body-file') problems = findAttribution(readFileSync(value, 'utf8')).map((h) => `${mode === '--body-file' ? 'PR description' : 'commit message'}: ${h.rule} ("${h.text}")`);
+  else if ((mode === '--range' || mode === '--rev') && value?.startsWith('-')) throw new Error(`refusing a revision that looks like an option: ${value}`);
   else if (mode === '--range' && value) problems = checkRange(value);
   else if (mode === '--staged') problems = checkStaged();
   else if (mode === '--rev' && value) problems = checkRev(value);
