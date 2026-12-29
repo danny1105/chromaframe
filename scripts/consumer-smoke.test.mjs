@@ -1,6 +1,6 @@
 // Fast unit tests for the pure helpers of scripts/consumer-smoke.mjs. The smoke test itself (`npm run test:consumer`) needs the network.
 import assert from 'node:assert/strict';
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { PUBLIC_EXPORTS, exportProblems, inventoryProblems, layerOrderProblems, privateFindings, satisfiesPeer, withTemp } from './consumer-smoke.mjs';
@@ -50,4 +50,10 @@ test('the cascade-layer order honours explicit statements as well as block order
   assert.deepEqual(layerOrderProblems('/* @layer cin.components; */' + tokens + components), [], 'comments are ignored');
   assert.match(layerOrderProblems(tokens)[0], /missing layer: cin\.components/);
   assert.match(layerOrderProblems('a{b:c}')[0], /missing layer: cin\.tokens, cin\.components/);
+});
+
+test('the render matrix loads its DOM setup before React Aria and ChromaFrame', () => {
+  const imports = readFileSync(new URL('./consumer/render-matrix.mjs', import.meta.url), 'utf8').split('\n').filter((l) => l.startsWith('import '));
+  assert.match(imports[0], /dom-setup\.mjs/);
+  assert.ok(imports.findIndex((l) => l.includes("from 'chromaframe'")) > 0 && imports.findIndex((l) => l.includes("from 'react-dom/client'")) > 0);
 });

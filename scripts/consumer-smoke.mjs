@@ -92,7 +92,7 @@ function main() {
     ok(`tarball ${packed.filename}: ${listed.length} files, ${packed.size} bytes; only dist JS, declarations and CSS plus LICENSE, README and package.json; no source maps or private material`);
     if (process.env.CIN_VERBOSE) console.log(listed.map((p) => `        ${p}`).join('\n'));
     // 2. Install the tarball into a clean app with the already approved versions.
-    const pins = { react: dev.react, 'react-dom': dev['react-dom'], '@types/react': dev['@types/react'], '@types/react-dom': dev['@types/react-dom'], typescript: dev.typescript, vite: dev.vite };
+    const pins = { react: dev.react, 'react-dom': dev['react-dom'], '@types/react': dev['@types/react'], '@types/react-dom': dev['@types/react-dom'], typescript: dev.typescript, vite: dev.vite, jsdom: dev.jsdom }; // jsdom: the version the repository already uses, for the render matrix in step 6
     writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'consumer', private: true, type: 'module', dependencies: { ...pins, chromaframe: `file:${tgz}` } }, null, 2));
     const install = must('npm install', npm, ['install', '--ignore-scripts', '--no-audit', '--no-fund', '--prefer-offline', '--strict-peer-deps', '--no-legacy-peer-deps', '--no-force'], app);
     assert(!/ERESOLVE|peer dep|unmet peer/i.test(install.stdout + install.stderr), `peer dependency warnings:\n${install.stderr}`);
@@ -143,6 +143,12 @@ function main() {
     const order = layerOrderProblems(css); assert(order.length === 0, `built CSS layer order: ${order.join('; ')}`);
     assert(privateFindings(css + js).length === 0, 'the built application carries private material');
     ok(`vite build: ${(css.length / 1024).toFixed(1)} kB CSS with cin.tokens and cin.components layers, Pitlane and Meadowlight themes and component rules`);
+    // 6. E04-S11b-1: the render matrix, run by Node against the SAME installed tarball (jsdom; attributes, identity, focus, overlays, forms).
+    mkdirSync(join(app, 'test')); for (const f of ['dom-setup.mjs', 'render-matrix.mjs']) writeFileSync(join(app, 'test', f), readFileSync(join(ROOT, 'scripts/consumer', f)));
+    const matrix = must('render matrix', process.execPath, ['--test', 'test/render-matrix.mjs'], app);
+    const counts = Object.fromEntries([...matrix.stdout.matchAll(/^ℹ (tests|pass|fail|skipped) (\d+)/gm)].map((m) => [m[1], Number(m[2])]));
+    assert(counts.tests > 0 && counts.pass === counts.tests && !counts.fail && !counts.skipped, `render matrix counts: ${JSON.stringify(counts)}`);
+    ok(`render matrix in jsdom against the installed package: ${counts.pass} of ${counts.tests} tests passed (components, theme and mode switching, identity, values, focus, open overlays, nested scopes, forms, Select in Dialog)`);
     console.log('consumer smoke test passed; temporary files removed');
   });
 }
