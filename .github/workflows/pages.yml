@@ -10,6 +10,14 @@ on:
 
 permissions: {}
 
+# Pending runs are not replaced (the default `queue: single` cancels an older pending run for a newer one, so a late older run could
+# displace the newer one and then skip itself, leaving the site outdated). `queue: max` keeps every pending run, first in first out,
+# and nothing is cancelled. It is documented at workflow level only, so it is not set per job. The tip-of-main checks below still decide
+# what is deployed. Running deployments are never cancelled: `cancel-in-progress` stays false (the documented default).
+concurrency:
+  group: pages
+  queue: max
+
 env:
   SHA: ${{ github.event.workflow_run.head_sha }} # the exact commit CI verified, never "latest main"
 
@@ -77,9 +85,6 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    concurrency:
-      group: pages
-      cancel-in-progress: false # deployments are serialised, never cancelled half-way
     outputs:
       deployed: ${{ steps.fresh.outputs.proceed }}
       page_url: ${{ steps.deployment.outputs.page_url }}
@@ -95,7 +100,8 @@ jobs:
         if: steps.fresh.outputs.proceed == 'true'
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
-  # Read-only again: proves the live site serves the build that was just published (bounded retries for publication delay).
+  # Read-only again: proves the live site serves the build that was just published (bounded retries for publication delay), or that a
+  # newer deployment has legitimately replaced it.
   verify:
     needs: [build, deploy]
     if: needs.deploy.outputs.deployed == 'true'
@@ -116,3 +122,4 @@ jobs:
         env:
           PAGE_URL: ${{ needs.deploy.outputs.page_url }}
           INDEX_SHA256: ${{ needs.build.outputs.index_sha256 }}
+          GH_TOKEN: ${{ github.token }} # read-only compare call: a newer deployment is not a failure
