@@ -63,6 +63,21 @@ Job names `check` and `scripts-node22` are stable identifiers, so that required 
 | Content | Only `demo/dist` is uploaded. `scripts/check-pages.mjs build` rejects any file other than `index.html`, `build.json` and `assets/*.js|css`, source maps, private patterns and asset URLs outside the base path |
 | Live check | After publishing, `check-pages.mjs live` retries a bounded number of times until `build.json` carries the deployed SHA and the canonical root, `index.html` and every asset match the build. A different SHA that GitHub reports as ahead is a newer deployment and counts as success; any other mismatch is retried, then fails |
 
+## 3b. Amendment: attribution workflow (owner-approved 2026-12-29, D63)
+`ci.yml` and `pages.yml` are unchanged. A third workflow, `.github/workflows/attribution.yml`, runs `scripts/check-attribution.mjs` (D28, D62). Read-only: no secrets, labels, comments or merges. It adds no dependency and uses only the checkout and setup-node actions already pinned in `ci.yml`.
+
+| Topic | Contract |
+|---|---|
+| Triggers | `pull_request` (opened, edited, synchronize, reopened, ready_for_review) and `push` to `main`. No `pull_request_target`. Editing a description or title revalidates |
+| Permissions | `contents: read` only |
+| Isolation | The base commit is checked out into `trusted/` and the PR head into `pr/`, as siblings. The trusted checker runs with `pr/` as its working directory. Nothing from `pr/` is executed, installed or built, so a PR that rewrites its own checker cannot weaken the check (tested). The job runs the checker of the base commit, so a change to the checker is judged by the previous version and by the script tests in `ci.yml` |
+| Untrusted text | The title and description reach the shell only through `env:`, are written with `printf '%s'` to files and read by the checker. No `${{ }}` expression appears in any `run:` block (tested) |
+| Checks | PR title, PR description, every commit in `base.sha..head.sha`, and the committed tree at `head.sha` |
+| Push to `main` | Every commit in `before..after` (squash commits included) and the tree at `after`. Exact event SHAs are used, never branch names. A missing, malformed or unreachable `before` fails with a diagnostic and never falls back to a partial check. An initial push checks `FLOOR..after`, where the floor is the D62 merge commit `7d99715`; older history predates the rule and is never checked |
+| Concurrency | Superseded runs for the same PR are cancelled. Each push to `main` has its own group and is never cancelled |
+| Required check | The job is named `attribution`. Enable it in the repository settings (see GOVERNANCE.md); until then it reports but does not block |
+| Not enforceable | The workflow file itself: it is not protected by the trusted checker, so workflow and governance changes need explicit owner review. The final text of a GitHub squash commit, which can be edited in the merge dialog (the push check detects it only after the merge). Comments, reviews, issues, release notes and other text outside the PR record, which would need write permissions. `--no-verify` and edits on GitHub bypass the local hook, which only this workflow catches |
+
 ## 4. Later test and verification layers (direction only; each story confirms its own details)
 | Layer | Direction | Decided in |
 |---|---|---|

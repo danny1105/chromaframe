@@ -1,0 +1,103 @@
+name: Attribution
+
+# Checks PR titles, descriptions, commit messages and committed content for automated AI attribution (D28, D62; ADR 0004 section 3b).
+# ci.yml and pages.yml are unchanged. Read-only: no secrets, no write token, no comments, no labels.
+# Safety model: the PR is untrusted data. The checker that judges it comes from the trusted base commit (`trusted/`), a sibling of the
+# PR checkout (`pr/`), and runs with `pr/` as its working directory. Nothing from `pr/` is executed: no scripts, hooks, dependencies or build.
+# Untrusted text (title, description) reaches the shell only through `env:` and is written to files with printf; it is never interpolated into `run:`.
+# A trusted checker does not protect this workflow file itself: workflow and governance changes need explicit owner review.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Superseded runs for the same PR are cancelled. Each push to main has its own group and is never cancelled, so no commit goes unchecked.
+concurrency:
+  group: attribution-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('push-{0}', github.sha) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  attribution:
+    name: attribution
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      CHECK: ../trusted/scripts/check-attribution.mjs
+    steps:
+      # Pull request: the base commit is trusted, the head commit is data. Push to main: the pushed commit is already reviewed and merged.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.sha }}
+          path: trusted
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          path: pr
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: trusted/.nvmrc
+          package-manager-cache: false
+
+      - name: Check title and description
+        if: github.event_name == 'pull_request'
+        working-directory: pr
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          set -eu
+          printf '%s' "$PR_TITLE" > "$RUNNER_TEMP/title.txt"
+          printf '%s' "$PR_BODY" > "$RUNNER_TEMP/body.txt"
+          node "$CHECK" --message-file "$RUNNER_TEMP/title.txt"
+          node "$CHECK" --body-file "$RUNNER_TEMP/body.txt"
+
+      - name: Check commit messages (pull request)
+        if: github.event_name == 'pull_request'
+        working-directory: pr
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -eu
+          is_sha() { printf '%s' "$1" | grep -Eq '^[0-9a-f]{40}$'; }
+          is_sha "$BASE_SHA" && is_sha "$HEAD_SHA" || { echo "::error::missing or malformed pull request SHA"; exit 1; }
+          node "$CHECK" --range "$BASE_SHA..$HEAD_SHA"
+
+      - name: Check commit messages (push to main)
+        if: github.event_name == 'push'
+        working-directory: pr
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          # The commit that merged D62 (#29). Older history predates the rule and is never checked.
+          FLOOR: 7d997154c2faaf63c53f4fc089c058ac44d5f216
+        run: |
+          set -eu
+          is_sha() { printf '%s' "$1" | grep -Eq '^[0-9a-f]{40}$'; }
+          is_sha "$AFTER" || { echo "::error::missing or malformed pushed SHA"; exit 1; }
+          if [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            # Legitimate initial push of main: check everything after the D62 floor, and fail if the floor is not in this history.
+            git merge-base --is-ancestor "$FLOOR" "$AFTER" || { echo "::error::initial push: the D62 floor commit is not an ancestor of the pushed commit; check the history manually"; exit 1; }
+            range="$FLOOR..$AFTER"
+          else
+            is_sha "$BEFORE" || { echo "::error::malformed before SHA"; exit 1; }
+            git cat-file -e "$BEFORE^{commit}" || { echo "::error::the previous tip is not in this history (force push?); not falling back to a partial check"; exit 1; }
+            range="$BEFORE..$AFTER"
+          fi
+          node "$CHECK" --range "$range"
+
+      - name: Check committed content
+        working-directory: pr
+        env:
+          HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -eu
+          printf '%s' "$HEAD_SHA" | grep -Eq '^[0-9a-f]{40}$' || { echo "::error::missing or malformed commit SHA"; exit 1; }
+          node "$CHECK" --rev "$HEAD_SHA"
