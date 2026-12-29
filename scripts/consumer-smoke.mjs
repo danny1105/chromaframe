@@ -20,7 +20,16 @@ const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => /^(HO
 env.PATH = `${dirname(process.execPath)}:/usr/bin:/bin:/usr/sbin:/sbin`;
 
 // Tarball entries (paths without the leading "package/"): only LICENSE, README, package.json and dist JS, declarations and CSS ship.
-export const inventoryProblems = (paths) => paths.flatMap((p) => /\.map$|\.tsbuildinfo$/.test(p) ? [`${p}: a source map or build info file`] : /^(LICENSE|README\.md|package\.json)$/.test(p) || /^dist\/.+\.(js|d\.ts|css)$/.test(p) ? [] : [`${p}: not an allowed package file`]);
+export const REQUIRED = ['LICENSE', 'README.md', 'package.json'];
+const DEV_IN_DIST = /^dist\/(?:.*\/)?(?:__tests__|tests?|demo|playground|scripts?|stories)\/|\.(?:test|spec|stories)\.(?:js|d\.ts)$/;
+export const inventoryProblems = (paths) => [...REQUIRED.filter((p) => !paths.includes(p)).map((p) => `${p}: required file is missing`), ...paths.flatMap((p) => /\.map$|\.tsbuildinfo$/.test(p) ? [`${p}: a source map or build info file`] : DEV_IN_DIST.test(p) ? [`${p}: a compiled test, playground or development script`] : REQUIRED.includes(p) || /^dist\/.+\.(js|d\.ts|css)$/.test(p) ? [] : [`${p}: not an allowed package file`])];
+// Effective cascade-layer order of the two library layers: the first mention of each name, in an explicit `@layer a, b;` statement or a block.
+export function layerOrderProblems(css, first = 'cin.tokens', second = 'cin.components') {
+  const order = [];
+  for (const m of css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/@layer\s+([^{;]+?)\s*[{;]/g)) for (const name of m[1].split(',')) if (!order.includes(name.trim())) order.push(name.trim());
+  const [a, b] = [order.indexOf(first), order.indexOf(second)];
+  return a < 0 || b < 0 ? [`missing layer: ${[[first, a], [second, b]].filter(([, i]) => i < 0).map(([n]) => n).join(', ')}`] : a > b ? [`${second} is ordered before ${first} (${order.join(' > ')})`] : [];
+}
 export const privateFindings = (text) => PRIVATE.filter(([re]) => re.test(text)).map(([, what]) => what);
 // Peer ranges of the form "^18.2 || ^19".
 export const satisfiesPeer = (range, version) => { const [maj, min] = version.split('.').map(Number); return range.split('||').some((r) => { const [a, b = '0'] = r.trim().replace('^', '').split('.'); return maj === Number(a) && min >= Number(b); }); };
@@ -35,6 +44,8 @@ const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => e
 // Every physical copy of a package under the consumer's node_modules, nested ones included.
 const copies = (nm, name) => existsSync(nm) ? readdirSync(nm).flatMap((entry) => (entry.startsWith('@') ? readdirSync(join(nm, entry)).map((s) => `${entry}/${s}`) : [entry]).flatMap((id) => [...(id === name ? [join(nm, id)] : []), ...copies(join(nm, id, 'node_modules'), name)])) : [];
 
+// Compile-only negative probe: never imported by the application and never rendered.
+const NEGATIVE = `import { Button } from 'chromaframe';\n// @ts-expect-error the declarations reject an unknown variant\nexport const rejected = <Button variant="nope">x</Button>;\n`;
 const MAIN = `import { createRoot } from 'react-dom/client';
 import { Button, CinemaProvider, Dialog, DialogTrigger, Heading, Input, Select, SelectItem, Text, TextField, Tooltip, TooltipTrigger, meadowlight, pitlane, useCinema, type ButtonProps, type Mode, type ThemeManifest } from 'chromaframe';
 // styles.css first on purpose: the layer order must not depend on the import order.
@@ -46,11 +57,9 @@ import 'chromaframe/themes/meadowlight.css';
 const themes: Record<string, ThemeManifest> = { pitlane, meadowlight };
 const label: ButtonProps['variant'] = 'neutral';
 function Modes() { const { theme, mode, setMode } = useCinema(); const next: Mode = 'system'; return <Button variant={label} onPress={() => setMode(next)}>{theme.id}:{mode}</Button>; }
-// @ts-expect-error the declarations reject an unknown variant
-const rejected = <Button variant="nope">x</Button>;
 createRoot(document.getElementById('root')!).render(
   <CinemaProvider theme={themes.meadowlight ?? pitlane}>
-    <Heading level={1}>Consumer</Heading><Text>body</Text><Modes />{rejected}
+    <Heading level={1}>Consumer</Heading><Text>body</Text><Modes />
     <Input aria-label="Name" /><TextField label="Project" isRequired />
     <Select label="Tyre"><SelectItem id="soft">Soft</SelectItem></Select>
     <TooltipTrigger><Button>Hint</Button><Tooltip>Tip</Tooltip></TooltipTrigger>
@@ -85,8 +94,11 @@ function main() {
     // 2. Install the tarball into a clean app with the already approved versions.
     const pins = { react: dev.react, 'react-dom': dev['react-dom'], '@types/react': dev['@types/react'], '@types/react-dom': dev['@types/react-dom'], typescript: dev.typescript, vite: dev.vite };
     writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'consumer', private: true, type: 'module', dependencies: { ...pins, chromaframe: `file:${tgz}` } }, null, 2));
-    const install = must('npm install', npm, ['install', '--ignore-scripts', '--no-audit', '--no-fund', '--prefer-offline'], app);
+    const install = must('npm install', npm, ['install', '--ignore-scripts', '--no-audit', '--no-fund', '--prefer-offline', '--strict-peer-deps', '--no-legacy-peer-deps', '--no-force'], app);
     assert(!/ERESOLVE|peer dep|unmet peer/i.test(install.stdout + install.stderr), `peer dependency warnings:\n${install.stderr}`);
+    // Command-line flags beat any inherited .npmrc, so peer validation cannot be weakened; `npm ls` then validates the whole installed graph.
+    const graph = run(npm, ['ls', '--all', '--json', '--no-legacy-peer-deps'], app); const graphJson = JSON.parse(graph.stdout || '{}');
+    assert(graph.status === 0 && !graphJson.problems, `npm ls reports an invalid dependency graph:\n${(graphJson.problems ?? [graph.stderr]).join('\n')}`);
     const nm = join(app, 'node_modules'); const installed = join(nm, 'chromaframe');
     assert(lstatSync(installed).isDirectory() && !lstatSync(installed).isSymbolicLink(), 'chromaframe must be a real directory, not a symlink');
     assert(realpathSync(installed) === join(realpathSync(app), 'node_modules', 'chromaframe'), 'chromaframe must resolve inside the consumer');
@@ -110,25 +122,25 @@ function main() {
     for (const [i, s] of CSS_SUBPATHS.entries()) assert(readFileSync(fileURLToPath(probe.css[i])).equals(readFileSync(join(tmp, 'x/package/dist', s))), `chromaframe/${s} differs from the tarball`);
     ok(`all ${names.length} public exports (${names.join(', ')}), ${CSS_SUBPATHS.length} CSS subpaths (${CSS_SUBPATHS.join(', ')}), package.json; ${BLOCKED.length} deep imports blocked`);
     // 4. Strict TypeScript against the packaged declarations, plus a negative probe through the type resolver.
-    writeFileSync(join(app, 'src/main.tsx'), MAIN);
+    writeFileSync(join(app, 'src/main.tsx'), MAIN); writeFileSync(join(app, 'src/negative.tsx'), NEGATIVE);
     writeFileSync(join(app, 'src/env.d.ts'), '/// <reference types="vite/client" />\n'); // the standard Vite template file; it declares CSS side-effect imports, which TypeScript 7 otherwise reports (TS2882)
     writeFileSync(join(app, 'src/blocked.ts'), "import 'chromaframe/dist/tokens/contract.js';\n");
     const base = { target: 'ES2022', lib: ['ES2023', 'DOM', 'DOM.Iterable'], module: 'ESNext', moduleResolution: 'Bundler', jsx: 'react-jsx', strict: true, isolatedModules: true, verbatimModuleSyntax: true, skipLibCheck: false, types: [], noEmit: true };
-    writeFileSync(join(app, 'tsconfig.json'), JSON.stringify({ compilerOptions: base, include: ['src/main.tsx', 'src/env.d.ts'] }));
+    writeFileSync(join(app, 'tsconfig.json'), JSON.stringify({ compilerOptions: base, include: ['src/main.tsx', 'src/negative.tsx', 'src/env.d.ts'] }));
     writeFileSync(join(app, 'tsconfig.blocked.json'), JSON.stringify({ compilerOptions: base, include: ['src/blocked.ts'] }));
     const tsc = join(nm, '.bin/tsc');
     must('strict tsc', tsc, ['-p', 'tsconfig.json'], app);
     const blocked = run(tsc, ['-p', 'tsconfig.blocked.json'], app);
     assert(blocked.status !== 0 && /chromaframe\/dist\/tokens\/contract\.js/.test(blocked.stdout), 'TypeScript resolved an internal deep import');
-    ok('strict TypeScript (skipLibCheck: false) compiles every public export and rejects an invalid prop; an internal deep import does not type-resolve');
+    ok('strict TypeScript (skipLibCheck: false) compiles every public export, and a compile-only probe confirms an invalid prop is rejected; an internal deep import does not type-resolve');
     // 5. A production build with Vite, then the cascade layers and both production themes in the generated CSS.
     writeFileSync(join(app, 'index.html'), '<!doctype html><html><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>\n');
     must('vite build', join(nm, '.bin/vite'), ['build'], app);
     const css = walk(join(app, 'dist/assets')).filter((f) => f.endsWith('.css')).map((f) => readFileSync(f, 'utf8')).join('\n');
     const js = walk(join(app, 'dist/assets')).filter((f) => f.endsWith('.js')).map((f) => readFileSync(f, 'utf8')).join('\n');
     for (const [re, what] of [[/@layer\s+cin\.components\s*\{/, 'the components layer'], [/@layer\s+cin\.tokens\s*\{/, 'the tokens layer'], [/data-cin-theme=["']?pitlane/, 'the Pitlane theme'], [/data-cin-theme=["']?meadowlight/, 'the Meadowlight theme'], [/data-cin-mode=["']?dark/, 'the dark mode selector'], [/\.cin-button/, 'component rules']]) assert(re.test(css), `built CSS lacks ${what}; layer statements found: ${(css.match(/@layer[^{;]*[{;]/g) ?? []).slice(0, 12).join(" ")}`);
-    // The source order statement may be minified away; what matters is that the first appearance order still puts tokens below components.
-    assert(css.search(/@layer\s+cin\.tokens\s*\{/) < css.search(/@layer\s+cin\.components\s*\{/), 'cin.components comes before cin.tokens in the built CSS (layer order depends on import order)');
+    // The order statement may be minified away; the effective order (explicit statement or first block) must still put tokens below components.
+    const order = layerOrderProblems(css); assert(order.length === 0, `built CSS layer order: ${order.join('; ')}`);
     assert(privateFindings(css + js).length === 0, 'the built application carries private material');
     ok(`vite build: ${(css.length / 1024).toFixed(1)} kB CSS with cin.tokens and cin.components layers, Pitlane and Meadowlight themes and component rules`);
     console.log('consumer smoke test passed; temporary files removed');

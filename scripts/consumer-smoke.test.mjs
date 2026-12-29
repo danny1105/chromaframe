@@ -3,11 +3,14 @@ import assert from 'node:assert/strict';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { PUBLIC_EXPORTS, exportProblems, inventoryProblems, privateFindings, satisfiesPeer, withTemp } from './consumer-smoke.mjs';
+import { PUBLIC_EXPORTS, exportProblems, inventoryProblems, layerOrderProblems, privateFindings, satisfiesPeer, withTemp } from './consumer-smoke.mjs';
 
 test('the tarball inventory allows only LICENSE, README, package.json and dist JS, declarations and CSS', () => {
-  assert.deepEqual(inventoryProblems(['LICENSE', 'README.md', 'package.json', 'dist/index.js', 'dist/index.d.ts', 'dist/styles.css', 'dist/themes/pitlane.css']), []);
-  for (const bad of ['src/index.ts', 'tests/button.test.tsx', 'demo/main.tsx', 'dist/index.js.map', 'dist/index.d.ts.map', 'tsconfig.tsbuildinfo', '.env', 'dist/notes.md', 'tooltip-pitlane.png', 'scripts/check-pages.mjs']) assert.equal(inventoryProblems([bad]).length, 1, bad);
+  const base = ['LICENSE', 'README.md', 'package.json', 'dist/index.js', 'dist/index.d.ts', 'dist/styles.css', 'dist/themes/pitlane.css', 'dist/tokens/contract.js'];
+  assert.deepEqual(inventoryProblems(base), []);
+  for (const missing of ['LICENSE', 'README.md', 'package.json']) assert.deepEqual(inventoryProblems(base.filter((p) => p !== missing)), [`${missing}: required file is missing`]);
+  for (const dev of ['dist/button.test.js', 'dist/button.test.d.ts', 'dist/components/button/Button.spec.js', 'dist/tests/button.js', 'dist/__tests__/a.js', 'dist/demo/main.js', 'dist/playground/x.css', 'dist/scripts/build-css.js']) assert.equal(inventoryProblems([...base, dev]).length, 1, dev);
+  for (const bad of ['src/index.ts', 'tests/button.test.tsx', 'demo/main.tsx', 'dist/index.js.map', 'dist/index.d.ts.map', 'tsconfig.tsbuildinfo', '.env', 'dist/notes.md', 'tooltip-pitlane.png', 'scripts/check-pages.mjs']) assert.equal(inventoryProblems([...base, bad]).length, 1, bad);
 });
 
 test('private material is detected by pattern, ordinary text is not', () => {
@@ -35,4 +38,16 @@ test('the temporary directory is removed after success and after failure', () =>
   assert.equal(existsSync(ok), false);
   let bad; assert.throws(() => withTemp((dir) => { bad = dir; throw new Error('boom'); }), /boom/);
   assert.equal(existsSync(bad), false);
+});
+
+test('the cascade-layer order honours explicit statements as well as block order', () => {
+  const tokens = '@layer cin.tokens{a{b:c}}'; const components = '@layer cin.components{a{b:c}}';
+  assert.deepEqual(layerOrderProblems(`${tokens}${components}`), [], 'blocks in order');
+  assert.deepEqual(layerOrderProblems('@layer cin.tokens,cin.components;' + components + tokens), [], 'a correct explicit statement wins over reversed blocks');
+  assert.deepEqual(layerOrderProblems('@layer cin.tokens, cin.components;\n' + components + tokens), []);
+  assert.match(layerOrderProblems('@layer cin.components, cin.tokens;' + tokens + components)[0], /cin\.components is ordered before cin\.tokens/, 'an incorrect explicit statement fails even with blocks in order');
+  assert.match(layerOrderProblems(components + tokens)[0], /ordered before/, 'reversed blocks without a statement fail');
+  assert.deepEqual(layerOrderProblems('/* @layer cin.components; */' + tokens + components), [], 'comments are ignored');
+  assert.match(layerOrderProblems(tokens)[0], /missing layer: cin\.components/);
+  assert.match(layerOrderProblems('a{b:c}')[0], /missing layer: cin\.tokens, cin\.components/);
 });
