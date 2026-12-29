@@ -343,6 +343,7 @@ function TextFields() {
 function Selects() {
   const [value, setValue] = useState<string | null>('pit');
   const [sent, setSent] = useState(false);
+  const [stop, setStop] = useState('no stop saved');
   const none: { id: string }[] = [];
   return (
     <>
@@ -397,6 +398,19 @@ function Selects() {
           <Button slot="close">Done</Button>
         </Dialog>
       </DialogTrigger>
+      <DialogTrigger>
+        <Button>Open dialog form</Button>
+        <Dialog title="Plan a stop" description="Both fields are required.">
+          {({ close }) => (
+            <form onSubmit={(e) => { e.preventDefault(); const d = new FormData(e.currentTarget); setStop(`saved ${d.get('driver')} on ${d.get('tyre')}`); close(); }}>
+              <TextField label="Driver" name="driver" isRequired errorMessage="Enter a driver." />
+              <Select label="Tyre" name="tyre" isRequired errorMessage="Choose a tyre." placeholder="Compound"><SelectItem id="soft">Soft</SelectItem><SelectItem id="hard">Hard</SelectItem></Select>
+              <div className="pg-row"><Button type="submit">Save</Button><Button slot="close" variant="neutral">Cancel</Button></div>
+            </form>
+          )}
+        </Dialog>
+      </DialogTrigger>
+      <Text data-testid="select-stop">{stop}</Text>
     </section>
     </>
   );

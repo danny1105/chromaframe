@@ -273,4 +273,19 @@ describe('Select playground', () => {
     await user.click(screen.getByRole('button', { name: 'Send' }));
     expect(screen.getByTestId('select-sent').textContent).toBe('sent');
   });
+
+  it('has a Select and TextField form in a dialog: empty submit is blocked, a complete one saves and closes', async () => {
+    const user = userEvent.setup();
+    location.hash = '#select';
+    render(<Playground />);
+    await user.click(screen.getByRole('button', { name: 'Open dialog form' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Plan a stop' });
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect([screen.getByTestId('select-stop').textContent, within(dialog).getByText('Choose a tyre.') !== null]).toEqual(['no stop saved', true]);
+    await user.type(within(dialog).getByRole('textbox', { name: /Driver/ }), 'Ada');
+    await user.click(within(dialog).getByRole('button', { name: /Tyre/ }));
+    await user.click(await screen.findByRole('option', { name: 'Hard' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.getByTestId('select-stop').textContent).toBe('saved Ada on hard'));
+  });
 });
