@@ -71,7 +71,7 @@ export const LAYER_STATEMENT = '@layer reset, cin.tokens, cin.components;';
 const html = (page) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${page.name}</title>${page.layers ? `<style>${LAYER_STATEMENT}</style>` : ''}</head><body>
 <div id="outside"><h1>Outside heading</h1><p>Outside paragraph <a href="#x">link</a></p><button type="button">Outside button</button> <input aria-label="Outside input" value="x"></div>
 <div id="root"></div><script type="module" src="./${page.name}.js"></script></body></html>\n`;
-const entry = (page) => `${page.css.map((c) => `import '${c}';`).join('\n')}\n${hasLibrary(page) ? "import { mount } from './app.js';\nmount(document.getElementById('root'));\n" : ''}`;
+const entry = (page) => `${page.css.map((c) => `import '${c}';`).join('\n')}\n${page.app ? `import './${page.app}';\n` : hasLibrary(page) ? "import { mount } from './app.js';\nmount(document.getElementById('root'));\n" : ''}`;
 export const APP = `import { createElement as h } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Button, CinemaProvider, Heading, Input, Text, meadowlight } from 'chromaframe';
@@ -79,7 +79,8 @@ export const mount = (el) => createRoot(el).render(h(CinemaProvider, { theme: me
   h(Heading, { level: 1, size: 'xl' }, 'Heading'), h(Text, { elementType: 'p' }, 'Body text'), h(Button, null, 'Press'), h(Input, { 'aria-label': 'Field', defaultValue: 'abc' })));
 `;
 // Every file of the fixture, by path inside the browser directory.
-export const fixtureFiles = () => ({ 'app.js': APP, ...CSS_FILES, ...Object.fromEntries(PAGES.flatMap((p) => [[`${p.name}.html`, html(p)], [`${p.name}.js`, entry(p)]])) });
+export const pageFiles = (page) => ({ [`${page.name}.html`]: html(page), [`${page.name}.js`]: entry(page) }); // a page with `app` loads that self-mounting module
+export const fixtureFiles = () => ({ 'app.js': APP, ...CSS_FILES, ...Object.assign({}, ...PAGES.map(pageFiles)) });
 // One build per page: pages must not share chunks, or the bundler could reorder or merge their CSS.
 export const viteConfig = (page) => `import { defineConfig } from 'vite';
 export default defineConfig({ root: 'browser', base: './', build: { outDir: '../dist-browser/${page.name}', emptyOutDir: true, rollupOptions: { input: 'browser/${page.name}.html' } } });
@@ -111,6 +112,9 @@ export function builtPageProblems(page, css) {
 export const CONTROL_TOKEN = '--cin-control-removed-token';
 // The CSS text without any declaration of one custom property (the negative test removes a required token from a temporary installed copy).
 export const withoutToken = (css, name) => css.replace(new RegExp(`${name}\\s*:[^;}]*;?`, 'g'), '');
+// --drop-token (negative test): the tokens the checker's FAIL lines name as missing (JSON detail { missing: [...] }), matched by exact name, and the verdict.
+export const missingTokenReports = (output) => output.split('\n').filter((l) => l.startsWith('FAIL ') && l.includes(' exists and is non-empty in the provider scope ')).flatMap((l) => { try { return JSON.parse(l.slice(l.indexOf(' {"missing"'))).missing; } catch { return []; } });
+export const dropTokenProblem = (output, code, token) => code !== 1 ? `the checker exited ${code}, expected 1 (a coexistence FAIL)` : missingTokenReports(output).includes(token) ? null : `no FAIL line reports ${token} as missing (reported: ${[...new Set(missingTokenReports(output))].join(', ') || 'nothing'})`;
 export const tokenNames = (expr) => expr.match(/--[\w-]+/g) ?? [];
 export const missingTokens = (names, values) => [...new Set(names)].filter((n) => !(values[n] ?? '').trim());
 
