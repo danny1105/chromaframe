@@ -60,6 +60,8 @@ export const ELEMENTS = {
     libraryFixed: { boxSizing: 'border-box' },
     consumer: { fontFamily: '=body.fontFamily', fontSize: '=body.fontSize' }, additive: {} },
 };
+// The library's documented global tokens (ADR 0006 section 4): fixed scales declared on :root, not theme tokens.
+export const SCALE_TOKEN = /^--cin-(?:space-|text-|leading-|weight-|size-control-|border-width$|z-)/;
 export const OUTSIDE = ['html', 'body', '#outside h1', '#outside p', '#outside a', '#outside button', '#outside input'];
 // Computed properties that legitimately differ between two pages because the page holds different content (the provider tree); only html and body may differ in them.
 export const LAYOUT_PROPS = new Set(['width', 'height', 'inline-size', 'block-size', 'perspective-origin', 'transform-origin']);

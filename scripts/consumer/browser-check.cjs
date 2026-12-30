@@ -15,14 +15,14 @@ const watchdog = setTimeout(() => { out('FAIL', 'checker timeout (150 s)'); fini
 // Runs in the page: current computed values, library probes, outside-element snapshots.
 const inPage = ({ elements, outside }) => {
   const probeHost = document.querySelector('#root .cin-scope'); const body = getComputedStyle(document.body);
-  const probe = (css, expr) => { const el = document.createElement('div'); el.style.setProperty(css, expr); probeHost.append(el); const v = getComputedStyle(el).getPropertyValue(css); el.remove(); return v; };
+  const probe = (css, expr) => { const el = document.createElement('div'); el.style.setProperty('border-style', 'solid'); el.style.setProperty(css, expr); probeHost.append(el); const v = getComputedStyle(el).getPropertyValue(css); el.remove(); return v; };
   const result = { elements: {}, outside: {}, body: { fontFamily: body.fontFamily, fontSize: body.fontSize }, tokens: {}, sheets: [...document.styleSheets].map((s) => (s.href || 'inline').split('/').pop()) };
   for (const [name, spec] of Object.entries(elements)) {
     const el = document.querySelector(spec.sel); if (!el) { result.elements[name] = null; continue; }
     const cs = getComputedStyle(el); result.elements[name] = { computed: Object.fromEntries(spec.props.map((p) => [p, cs[p]])), probes: Object.fromEntries(spec.probes.map(([p, css, expr]) => [p, probe(css, expr)])) };
   }
   for (const sel of outside) { const el = document.querySelector(sel); const cs = getComputedStyle(el); result.outside[sel] = Object.fromEntries([...cs].map((p) => [p, cs.getPropertyValue(p)])); }
-  for (const sel of ['html', 'body', '#outside h1', '#outside button']) result.tokens[sel] = getComputedStyle(document.querySelector(sel)).getPropertyValue('--cin-space-4');
+  for (const sel of ['html', 'body', '#outside h1', '#outside button']) result.tokens[sel] = getComputedStyle(document.querySelector(sel)).getPropertyValue('--cin-color-action-primary-bg');
   return result;
 };
 
@@ -52,27 +52,31 @@ const inPage = ({ elements, outside }) => {
     out('info', `${page.name}: stylesheets in document order`, r.sheets);
     for (const [name, el] of Object.entries(lib.ELEMENTS)) {
       const got = r.elements[name]; if (!got) { check(`${page.name}: ${name} rendered`, false); continue; }
+      let held = 0; const hold = (pass, label, detail) => { if (pass) held++; else check(label, false, detail); }; // failures are named one by one, passes are counted
       for (const [prop, kind, a, b] of lib.expectations(el, page.winner, lib.hasConsumer(page))) {
         const expected = kind === 'probe' ? got.probes[prop] : String(a).startsWith('=body.') ? r.body[a.slice(6)] : a;
-        const who = kind === 'probe' ? 'library' : b;
-        check(`${page.name}: ${name}.${prop} is the ${who} value (${expected})`, got.computed[prop] === expected, { got: got.computed[prop], expected });
-        if (kind === 'probe' && el.consumer[prop] !== undefined) { const consumerValue = String(el.consumer[prop]).startsWith('=body.') ? r.body[el.consumer[prop].slice(6)] : el.consumer[prop]; check(`${page.name}: ${name}.${prop} expectation discriminates library from consumer`, consumerValue !== expected, { library: expected, consumer: consumerValue }); }
-        if (kind === 'probe') check(`${page.name}: ${name}.${prop} the token resolves to a value`, expected !== '', expected);
+        hold(got.computed[prop] === expected, `${page.name}: ${name}.${prop} is the ${kind === 'probe' ? 'library' : b} value (${expected})`, { got: got.computed[prop], expected });
+        // A discriminating expectation needs a consumer value to differ from: only pages that carry consumer CSS can tell the two apart.
+        if (kind === 'probe' && lib.hasConsumer(page) && el.consumer[prop] !== undefined) { const own = String(el.consumer[prop]).startsWith('=body.') ? r.body[el.consumer[prop].slice(6)] : el.consumer[prop]; hold(own !== expected, `${page.name}: ${name}.${prop} expectation discriminates library from consumer`, { library: expected, consumer: own }); }
+        if (kind === 'probe') hold(expected !== '', `${page.name}: ${name}.${prop} the token resolves to a value`, expected);
       }
+      out('ok', `${page.name}: ${name}: ${held} criteria hold (computed values, discrimination, token resolution)`);
     }
     // Outside the provider: identical consumer CSS, no ChromaFrame CSS (separate page, consumer styles kept).
     const baseline = results[page.baseline]; if (!baseline || baseline.failed) { check(`${page.name}: baseline ${page.baseline} measured`, false, baseline?.failed); continue; }
-    let unexpected = 0;
+    let unexpected = 0; const scale = new Set();
     for (const sel of lib.OUTSIDE) {
       const [a, b] = [r.outside[sel], baseline.outside[sel]]; const names = new Set([...Object.keys(a), ...Object.keys(b)]);
       for (const prop of names) {
         if (a[prop] === b[prop]) continue;
+        if (prop.startsWith('--') && lib.SCALE_TOKEN.test(prop)) { scale.add(prop); continue; } // documented global :root scale tokens, judged below
         if (lib.LAYOUT_PROPS.has(prop) && (sel === 'html' || sel === 'body')) out('info', `${page.name}: ${sel} ${prop} differs only because the page holds the provider tree (layout-dependent)`, { with: a[prop], baseline: b[prop] });
         else { unexpected++; out('FAIL', `${page.name}: ${sel} ${prop} differs from the consumer-only baseline ${page.baseline}`, { with: a[prop], baseline: b[prop] }); }
       }
     }
+    if (scale.size) out('info', `${page.name}: ${scale.size} global scale tokens (space, text, size, weight, z, border width) are declared on :root and inherited everywhere; by design (ADR 0006 section 4), no standard property outside the provider changes because of them`);
     failed += unexpected; if (unexpected === 0) out('ok', `${page.name}: ${lib.OUTSIDE.length} outside-provider elements match ${page.baseline} (${Object.keys(r.outside.body).length} computed properties each)`);
-    check(`${page.name}: no ChromaFrame token is defined outside a provider`, Object.values(r.tokens).every((v) => v === ''), r.tokens);
+    check(`${page.name}: no ChromaFrame theme token (colour, radius, font, shadow) is defined outside a provider`, Object.values(r.tokens).every((v) => v === ''), r.tokens);
   }
   out('info', 'late-reset-layer demonstrates the hazard: a reset layer declared after ChromaFrame outranks it');
   out(failed ? 'FAIL' : 'ok', failed ? `${failed} criteria failed` : 'all coexistence criteria passed (Chromium only; Firefox, WebKit, forced colours and screen readers are not covered)');
