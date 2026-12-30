@@ -37,7 +37,7 @@ export const hasConsumer = (page) => page.css.some((c) => c === './consumer.css'
 
 // What each provider element must compute. `library`: [css property, token expression] resolved by a probe inside the scope, so the
 // expected value is derived from the tokens and never from another page. `consumer`: literal values from RULES ('=body.x': inherited).
-// `additive`: set only by the consumer; the library does not touch it, so every consumer scenario shows it.
+// A consumer's `font: inherit` resolves from .cin-scope (library body font family), so button and input keep the library family. `additive`: set only by the consumer; the library does not touch it, so every consumer scenario shows it.
 export const ELEMENTS = {
   button: { sel: '#root .cin-button',
     library: { paddingLeft: ['padding-left', 'var(--cin-space-4)'], minHeight: ['min-height', 'var(--cin-size-control-md)'], borderTopWidth: ['border-top-width', 'var(--cin-border-width)'],
@@ -45,7 +45,7 @@ export const ELEMENTS = {
       color: ['color', 'var(--cin-color-text-on-action)'], columnGap: ['column-gap', 'var(--cin-space-2)'],
       fontFamily: ['font-family', 'var(--cin-font-family-body)'], fontSize: ['font-size', 'var(--cin-text-md)'] },
     libraryFixed: { boxSizing: 'border-box', display: 'inline-flex' },
-    consumer: { paddingLeft: '0px', minHeight: '0px', borderTopWidth: '0px', borderTopLeftRadius: '0px', backgroundColor: 'rgba(0, 0, 0, 0)', boxSizing: 'content-box', fontFamily: '=body.fontFamily', fontSize: '=body.fontSize' }, additive: {} },
+    consumer: { paddingLeft: '0px', minHeight: '0px', borderTopWidth: '0px', borderTopLeftRadius: '0px', backgroundColor: 'rgba(0, 0, 0, 0)', boxSizing: 'content-box', fontSize: '=body.fontSize' }, additive: {} },
   heading: { sel: '#root h1.cin-heading',
     library: { fontFamily: ['font-family', 'var(--cin-font-family-heading)'], fontSize: ['font-size', 'var(--cin-text-xl)'], fontWeight: ['font-weight', 'var(--cin-weight-semibold)'], color: ['color', 'var(--cin-color-text-primary)'] },
     libraryFixed: { marginBottom: '0px' },
@@ -58,7 +58,7 @@ export const ELEMENTS = {
     library: { paddingLeft: ['padding-left', 'var(--cin-space-3)'], minHeight: ['min-height', 'var(--cin-size-control-md)'], borderTopWidth: ['border-top-width', 'var(--cin-border-width)'],
       borderTopLeftRadius: ['border-top-left-radius', 'var(--cin-radius-control)'], fontFamily: ['font-family', 'var(--cin-font-family-body)'], fontSize: ['font-size', 'var(--cin-text-md)'] },
     libraryFixed: { boxSizing: 'border-box' },
-    consumer: { fontFamily: '=body.fontFamily', fontSize: '=body.fontSize' }, additive: {} },
+    consumer: { fontSize: '=body.fontSize' }, additive: {} },
 };
 // The library's documented global tokens (ADR 0006 section 4): fixed scales declared on :root, not theme tokens.
 export const SCALE_TOKEN = /^--cin-(?:space-|text-|leading-|weight-|size-control-|border-width$|z-)/;
