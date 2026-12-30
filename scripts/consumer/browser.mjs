@@ -2,11 +2,11 @@
 // writes the coexistence fixture, builds it with the consumer's own Vite, checks the PRODUCTION CSS, serves only the build and runs
 // the owner-supplied Chromium checker as a child process. The browser package never enters the consumer's module resolution.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PAGES, builtPageProblems, fixtureFiles, linkedCss, viteConfig } from './coexistence.mjs';
+import { PAGES, builtPageProblems, fixtureFiles, linkedCss, viteConfig, withoutToken } from './coexistence.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.map': 'application/json' };
@@ -36,11 +36,41 @@ export function staticServer(root) {
   });
 }
 
+// Bounded shutdown of a child THIS process started: SIGTERM, then SIGKILL after graceMs. Resolves once it has exited; a child that never
+// started or has already exited needs nothing. Nothing else is ever signalled.
+export async function stopChild(child, graceMs = 6000) {
+  if (!child || child.pid === undefined || child.exitCode !== null || child.signalCode !== null) return;
+  const exited = new Promise((resolve) => child.once('exit', resolve)); child.kill('SIGTERM');
+  const timer = setTimeout(() => child.kill('SIGKILL'), graceMs); await exited; clearTimeout(timer);
+}
+
+// Runs a checker script as a child and resolves with { code, output } (stdout is echoed). Rejects on a timeout. Whatever happens, the child is stopped
+// (bounded) before this settles; while it runs, `cleanups` holds a function that stops it for an interruption.
+export async function runChecker(script, args, { cwd, env, timeoutMs, cleanups, graceMs }) {
+  const child = spawn(process.execPath, [script, ...args], { cwd, env, stdio: ['ignore', 'pipe', 'inherit'] });
+  const stop = () => stopChild(child, graceMs); cleanups.push(stop); let output = ''; let timer;
+  child.stdout.on('data', (d) => { output += d; process.stdout.write(d); });
+  try {
+    const code = await new Promise((resolve, reject) => {
+      timer = setTimeout(() => reject(new Error(`the browser checker timed out after ${timeoutMs / 1000} s`)), timeoutMs);
+      child.on('error', reject); child.on('close', (c, s) => resolve(c ?? (s ? 1 : 0)));
+    });
+    return { code, output };
+  } finally { clearTimeout(timer); await stop(); cleanups.splice(cleanups.indexOf(stop), 1); }
+}
+
 // Builds the fixture, verifies the built stylesheets, serves them and runs the checker. `env` is the consumer's hermetic environment;
-// only the checker child gets NODE_PATH. `cleanups` receives a function that stops everything this step started (signals, failures, timeouts).
-export async function runBrowser({ app, nm, env, nodePath, cleanups, ok, timeoutMs = 240000 }) {
+// only the checker child gets NODE_PATH. `cleanups` receives functions that stop what this step started (signals, failures, timeouts).
+// `dropToken` (negative test): removes that custom property from the temporary consumer's installed copy first; the checker must then FAIL naming it.
+export async function runBrowser({ app, nm, env, nodePath, cleanups, ok, dropToken, timeoutMs = 240000 }) {
   const dir = join(app, 'browser'); mkdirSync(dir);
   for (const [name, text] of Object.entries(fixtureFiles())) writeFileSync(join(dir, name), text);
+  if (dropToken) {
+    const dist = join(nm, 'chromaframe', 'dist'); let n = 0;
+    for (const f of readdirSync(dist, { recursive: true }).filter((f) => f.endsWith('.css'))) { const css = readFileSync(join(dist, f), 'utf8'); const cut = withoutToken(css, dropToken); if (cut !== css) { writeFileSync(join(dist, f), cut); n++; } }
+    if (!n) throw new Error(`--drop-token: ${dropToken} is not declared in the installed package`);
+    ok(`negative test: removed ${dropToken} from ${n} CSS file(s) of the temporary consumer's installed copy (the repository is untouched)`);
+  }
   const dist = join(app, 'dist-browser'); const problems = [];
   for (const page of PAGES) {
     writeFileSync(join(app, 'vite.browser.config.mjs'), viteConfig(page));
@@ -52,16 +82,15 @@ export async function runBrowser({ app, nm, env, nodePath, cleanups, ok, timeout
   if (problems.length) throw new Error(`the production build does not preserve the intended stylesheet order:\n${problems.join('\n')}`);
   ok(`production build of ${PAGES.length} fixture pages: layer order, library and consumer stylesheets and their import order verified in the built CSS`);
   const server = staticServer(dist); await new Promise((resolveListen, reject) => { server.once('error', (e) => reject(new Error(`cannot start the static server: ${e.message}`))); server.listen(0, '127.0.0.1', resolveListen); });
-  const base = `http://127.0.0.1:${server.address().port}/`; let child = null;
-  const stop = () => { child?.kill('SIGTERM'); server.close(); server.closeAllConnections?.(); };
-  cleanups.push(stop);
+  const base = `http://127.0.0.1:${server.address().port}/`;
+  const stopServer = () => { server.close(); server.closeAllConnections?.(); }; cleanups.push(stopServer);
   try {
-    child = spawn(process.execPath, [join(HERE, 'browser-check.cjs'), base], { cwd: dirname(app), env: { ...env, NODE_PATH: nodePath }, stdio: 'inherit' });
-    const code = await new Promise((resolveExit, reject) => {
-      const timer = setTimeout(() => { child.kill('SIGTERM'); reject(new Error(`the browser checker timed out after ${timeoutMs / 1000} s`)); }, timeoutMs);
-      child.on('error', reject); child.on('exit', (c, s) => { clearTimeout(timer); resolveExit(c ?? (s ? 1 : 0)); });
-    });
+    const { code, output } = await runChecker(join(HERE, 'browser-check.cjs'), [base], { cwd: dirname(app), env: { ...env, NODE_PATH: nodePath }, timeoutMs, cleanups });
+    if (dropToken) {
+      if (!output.split('\n').some((l) => l.startsWith('FAIL') && l.includes(dropToken))) throw new Error(`negative test failed: removing ${dropToken} was not reported by the checker`);
+      return ok(`negative test: removing ${dropToken} was detected (the FAIL lines above are the expected result)`);
+    }
     if (code !== 0) throw new Error(`the browser checker failed (exit ${code}); see the FAIL lines above`);
     ok('browser checker passed (owner-run Chromium results; see the lines above)');
-  } finally { stop(); cleanups.splice(cleanups.indexOf(stop), 1); }
+  } finally { stopServer(); cleanups.splice(cleanups.indexOf(stopServer), 1); }
 }

@@ -33,7 +33,8 @@ export const PAGES = [
   { name: 'baseline-layered', layers: true, css: ['./reset.css'], baseline: null, order: ['reset', 'cin.tokens', 'cin.components'] },
 ];
 export const hasLibrary = (page) => page.css.some((c) => c.startsWith('chromaframe/'));
-export const hasConsumer = (page) => page.css.some((c) => c === './consumer.css' || c === './reset.css');
+const isConsumer = (c) => c === './consumer.css' || c === './reset.css';
+export const hasConsumer = (page) => page.css.some(isConsumer);
 
 // What each provider element must compute. `library`: [css property, token expression] resolved by a probe inside the scope, so the
 // expected value is derived from the tokens and never from another page. `consumer`: literal values from RULES ('=body.x': inherited).
@@ -98,12 +99,20 @@ export function builtPageProblems(page, css) {
   if (JSON.stringify(found) !== JSON.stringify(page.order)) problems.push(`layer order is [${found.join(' > ')}], expected [${page.order.join(' > ')}]`);
   if (/\.cin-button/.test(css) !== hasLibrary(page)) problems.push(hasLibrary(page) ? 'the library CSS is missing' : 'the library CSS is present in a baseline');
   if (/--consumer-marker/.test(css) !== hasConsumer(page)) problems.push(hasConsumer(page) ? 'the consumer CSS is missing' : 'the consumer CSS is present');
-  if (hasLibrary(page) && hasConsumer(page) && page.css.indexOf('./consumer.css') !== -1) {
-    const [lib, own] = [css.indexOf('.cin-button'), css.indexOf('--consumer-marker')]; const wantLibFirst = page.css.findIndex((c) => c.startsWith('chromaframe/')) < page.css.indexOf('./consumer.css');
+  if (hasLibrary(page) && hasConsumer(page)) { // physical order of the built sheets, judged apart from layer precedence (layered pages too)
+    const [lib, own] = [css.indexOf('.cin-button'), css.indexOf('--consumer-marker')]; const wantLibFirst = page.css.findIndex((c) => c.startsWith('chromaframe/')) < page.css.findIndex(isConsumer);
     if ((lib < own) !== wantLibFirst) problems.push('the library and consumer stylesheets are in the other import order');
   }
   return problems;
 }
+
+// Custom properties an expression references, and those of them that do not resolve to a non-empty value in the provider scope (`values`: name -> computed value).
+// An unresolved var() makes a probe and the component agree on an inherited or initial value, so a probe alone cannot show that a token exists.
+export const CONTROL_TOKEN = '--cin-control-removed-token';
+// The CSS text without any declaration of one custom property (the negative test removes a required token from a temporary installed copy).
+export const withoutToken = (css, name) => css.replace(new RegExp(`${name}\\s*:[^;}]*;?`, 'g'), '');
+export const tokenNames = (expr) => expr.match(/--[\w-]+/g) ?? [];
+export const missingTokens = (names, values) => [...new Set(names)].filter((n) => !(values[n] ?? '').trim());
 
 // The expected computed value of each property of one element: [prop, 'probe', cssProp, tokenExpr] or [prop, 'literal', value, 'library' | 'consumer' | 'additive'].
 export function expectations(el, winner, withConsumer) {
