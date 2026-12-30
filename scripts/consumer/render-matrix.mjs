@@ -14,24 +14,36 @@ test('every module resolves from the installed consumer, not the repository', ()
   const app = realpathSync(process.cwd());
   for (const spec of ['react', 'react-dom', 'chromaframe', 'jsdom', 'react-aria-components']) assert.ok(realpathSync(fileURLToPath(import.meta.resolve(spec))).startsWith(`${app}/node_modules/`), spec);
 });
-const mount = async (node) => { const host = document.body.appendChild(document.createElement('div')); const root = createRoot(host); roots.push({ root, host }); await act(async () => root.render(node)); return { host, root, update: (next) => act(async () => root.render(next)) }; };
-afterEach(async () => {
-  for (const { root, host } of roots.splice(0)) { await act(async () => root.unmount()); host.remove(); }
-  assert.equal(document.querySelectorAll('[data-cin-layer]').length, 0, 'every overlay layer is removed with its provider');
-  document.body.replaceChildren();
-});
+const layers = () => [...document.querySelectorAll('[data-cin-layer]')];
+const tag = (el) => (el === null ? 'null' : `<${el.localName}${el.className ? `.${String(el.className).split(' ')[0]}` : ''}>${(el.textContent ?? '').slice(0, 20)}`);
+// Reference identity: strictEqual on the references, with a short message first so a failure is readable.
+const same = (actual, expected, message) => { if (actual !== expected) assert.fail(`${message}: got ${tag(actual)}, expected ${tag(expected)}`); assert.strictEqual(actual, expected, message); };
+const mount = async (node) => {
+  const host = document.body.appendChild(document.createElement('div')); const root = createRoot(host); const entry = { root, host, layersAtMount: [] };
+  roots.push(entry); await act(async () => root.render(node));
+  entry.layersAtMount = layers(); assert.ok(entry.layersAtMount.length > 0, 'the provider created its overlay layer');
+  return { host, root, entry, update: (next) => act(async () => root.render(next)) };
+};
+// Unmounts one tracked root and asserts its layers are gone IMMEDIATELY: before the host is removed and before the root leaves the tracked list.
+const unmount = async (entry) => {
+  assert.ok(entry.layersAtMount.every((el) => el.isConnected), 'the layers must still be attached before unmount (the test never removes them by hand)');
+  await act(async () => entry.root.unmount());
+  assert.ok(entry.layersAtMount.every((el) => !el.isConnected), 'unmounting the provider removes its overlay layers');
+  assert.equal(layers().length, 0, 'no overlay layer is left in the document');
+  entry.host.remove(); roots.splice(roots.indexOf(entry), 1);
+};
+afterEach(async () => { for (const entry of [...roots]) await unmount(entry); assert.equal(roots.length, 0); document.body.replaceChildren(); });
 const settle = (ms = 0) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
 const click = (el) => act(async () => el.click());
 const key = (el, k, type = 'keydown') => act(async () => el.dispatchEvent(new KeyboardEvent(type, { key: k, bubbles: true, cancelable: true })));
 const type = (input, value) => act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value); input.dispatchEvent(new Event('input', { bubbles: true })); });
 const $ = (sel, root = document) => root.querySelector(sel);
 const scope = (host) => $('.cin-scope', host);
-const layers = () => [...document.querySelectorAll('[data-cin-layer]')];
 const items = [h(SelectItem, { key: 'a', id: 'soft' }, 'Soft'), h(SelectItem, { key: 'b', id: 'hard' }, 'Hard')];
 const page = (props = {}) => h(CinemaProvider, { theme: pitlane, ...props },
   h(Heading, { level: 1 }, 'Consumer'), h(Text, null, 'Body text'), h(Button, null, 'Press'),
   h(Input, { 'aria-label': 'Name', defaultValue: 'abc' }), h(TextField, { label: 'Project', name: 'project', defaultValue: 'xyz' }),
-  h(Select, { label: 'Tyre', name: 'tyre', defaultSelectedKey: 'soft' }, items),
+  h(Select, { label: 'Tyre', name: 'tyre', defaultValue: 'soft' }, items),
   h(TooltipTrigger, { delay: 0 }, h(Button, null, 'Hint'), h(Tooltip, null, 'Tip text')),
   h(DialogTrigger, null, h(Button, null, 'Open'), h(Dialog, { title: 'Dialog title' }, h(Input, { 'aria-label': 'Inside' }), h(Button, { slot: 'close' }, 'Close'))));
 
@@ -51,10 +63,10 @@ test('every component family renders from the installed package with its class, 
 test('theme and mode resolve to the attributes the CSS keys on (attributes only: not evidence of visual rendering)', async () => {
   const cases = [[pitlane, undefined, 'dark'], [pitlane, 'light', 'dark'], [pitlane, 'system', 'dark'], [meadowlight, undefined, 'light'], [meadowlight, 'dark', 'dark'], [meadowlight, 'system', 'system']];
   for (const [theme, mode, expected] of cases) {
-    const { host, root } = await mount(h(CinemaProvider, { theme, mode }, h(Button, null, 'x')));
+    const { host, entry } = await mount(h(CinemaProvider, { theme, mode }, h(Button, null, 'x')));
     assert.deepEqual([scope(host).dataset.cinTheme, scope(host).dataset.cinMode], [theme.id, expected], `${theme.id} ${mode}`);
     assert.deepEqual([layers().at(-1).dataset.cinTheme, layers().at(-1).dataset.cinMode], [theme.id, expected], 'the overlay layer mirrors the scope');
-    await act(async () => root.unmount()); roots.length = 0; document.body.replaceChildren();
+    await unmount(entry);
   }
 });
 
@@ -62,20 +74,22 @@ function Controlled({ theme, mode }) {
   const [value, setValue] = useState('start');
   return h(CinemaProvider, { theme, mode },
     h(TextField, { label: 'Controlled', name: 'c', value, onChange: setValue }), h(Input, { 'aria-label': 'Free', defaultValue: '' }),
-    h(Select, { label: 'Tyre', name: 'tyre', defaultSelectedKey: 'hard' }, items));
+    h(Select, { label: 'Tyre', name: 'tyre', defaultValue: 'hard' }, items));
 }
 
 test('switching theme and mode keeps DOM identity, controlled and uncontrolled values, and focus', async () => {
   const { host, update } = await mount(h(Controlled, { theme: pitlane }));
-  const [controlled, free] = [$('.cin-text-field input', host), $('input[aria-label="Free"]', host)]; const trigger = $('.cin-select__trigger', host); const native = $('select', host);
-  await type(controlled, 'typed controlled'); await type(free, 'typed free'); await act(async () => free.focus());
-  const before = [scope(host), controlled, free, trigger, native];
-  for (const [theme, mode] of [[meadowlight, 'light'], [meadowlight, 'dark'], [pitlane, undefined], [meadowlight, 'system']]) {
+  const live = () => ({ scope: scope(host), controlled: $('.cin-text-field input', host), free: $('input[aria-label="Free"]', host), trigger: $('.cin-select__trigger', host), native: $('select', host) });
+  const before = live();
+  await type(before.controlled, 'typed controlled'); await type(before.free, 'typed free'); await act(async () => before.free.focus());
+  for (const [theme, mode, expected] of [[meadowlight, 'light', 'light'], [meadowlight, 'dark', 'dark'], [pitlane, undefined, 'dark'], [meadowlight, 'system', 'system']]) {
     await update(h(Controlled, { theme, mode }));
-    assert.deepEqual([scope(host), $('.cin-text-field input', host), $('input[aria-label="Free"]', host), $('.cin-select__trigger', host), $('select', host)], before, `same elements after ${theme.id}/${mode}`);
-    assert.equal(scope(host).dataset.cinTheme, theme.id);
-    assert.equal(controlled.value, 'typed controlled'); assert.equal(free.value, 'typed free'); assert.equal(native.value, 'hard');
-    assert.equal(document.activeElement, free, 'focus stays on the active control');
+    const now = live(); // queried from the live DOM after the change, then compared by reference
+    for (const name of Object.keys(before)) same(now[name], before[name], `${name} is the same element after ${theme.id}/${mode}`);
+    assert.strictEqual(now.scope.dataset.cinTheme, theme.id); assert.strictEqual(now.scope.dataset.cinMode, expected, `mode after ${theme.id}/${mode}`);
+    assert.strictEqual(layers()[0].dataset.cinMode, expected);
+    assert.strictEqual(now.controlled.value, 'typed controlled'); assert.strictEqual(now.free.value, 'typed free'); assert.strictEqual(now.native.value, 'hard');
+    same(document.activeElement, now.free, 'focus stays on the active control');
   }
 });
 
@@ -84,8 +98,8 @@ test('mode changes made through useCinema keep identity and focus', async () => 
   const { host } = await mount(h(CinemaProvider, { theme: meadowlight }, h(Mode), h(Input, { 'aria-label': 'Free' })));
   const [button, input] = [$('button', host), $('input', host)]; await act(async () => input.focus());
   await click(button); await flush();
-  assert.equal(scope(host).dataset.cinMode, 'dark'); assert.equal(layers()[0].dataset.cinMode, 'dark');
-  assert.deepEqual([$('button', host), $('input', host), document.activeElement], [button, input, input]);
+  assert.strictEqual(scope(host).dataset.cinMode, 'dark'); assert.strictEqual(layers()[0].dataset.cinMode, 'dark');
+  same($('button', host), button, 'button'); same($('input', host), input, 'input'); same(document.activeElement, input, 'focus');
 });
 
 test('an open Dialog, Select list and Tooltip keep their elements, focus and state while the theme changes', async () => {
@@ -95,22 +109,22 @@ test('an open Dialog, Select list and Tooltip keep their elements, focus and sta
   const dialog = $('[role=dialog]'); const inside = $('input[aria-label="Inside"]', dialog); await act(async () => inside.focus());
   assert.ok(layers()[0].contains(dialog), 'the dialog portals into the provider layer');
   await update(page({ theme: pitlane, tokens }));
-  assert.equal($('[role=dialog]'), dialog, 'same dialog element'); assert.equal(document.activeElement, inside, 'focus stays in the dialog');
+  same($('[role=dialog]'), dialog, 'same dialog element'); same(document.activeElement, inside, 'focus stays in the dialog');
   assert.deepEqual([layers()[0].dataset.cinTheme, layers()[0].dataset.cinMode], ['pitlane', 'dark']);
   assert.equal(layers()[0].style.getPropertyValue('--cin-color-surface-overlay'), 'rgb(255, 0, 0)', 'token overrides reach the layer');
   await update(page({ theme: meadowlight, mode: 'dark' }));
   assert.equal(layers()[0].style.getPropertyValue('--cin-color-surface-overlay'), '', 'and are removed again');
-  assert.equal($('[role=dialog]'), dialog); assert.deepEqual([layers()[0].dataset.cinTheme, layers()[0].dataset.cinMode], ['meadowlight', 'dark']);
+  same($('[role=dialog]'), dialog, 'same dialog element'); assert.deepEqual([layers()[0].dataset.cinTheme, layers()[0].dataset.cinMode, scope(host).dataset.cinMode], ['meadowlight', 'dark', 'dark']);
   await key(document.activeElement, 'Escape'); await flush();
   assert.equal($('[role=dialog]'), null, 'it still closes');
   const trigger = $('.cin-select__trigger', host); await click(trigger); await flush();
   const list = $('[role=listbox]'); assert.ok(list && layers()[0].contains(list));
-  await update(page({ theme: pitlane })); assert.equal($('[role=listbox]'), list, 'same list element');
+  await update(page({ theme: pitlane })); same($('[role=listbox]'), list, 'same list element');
   await key(document.activeElement, 'Escape'); await flush();
   const hint = [...document.querySelectorAll('button')].find((b) => b.textContent === 'Hint');
   await key(hint, 'Tab'); await act(async () => hint.focus()); await flush();
   const tip = $('[role=tooltip]'); assert.ok(tip && layers()[0].contains(tip));
-  await update(page({ theme: meadowlight, mode: 'dark' })); assert.equal($('[role=tooltip]'), tip, 'same tooltip element');
+  await update(page({ theme: meadowlight, mode: 'dark' })); same($('[role=tooltip]'), tip, 'same tooltip element');
 });
 
 test('nested providers stay isolated, in scope attributes, overlay layers and token overrides', async () => {
@@ -129,27 +143,34 @@ test('nested providers stay isolated, in scope attributes, overlay layers and to
   assert.equal(layers()[1].style.getPropertyValue('--cin-color-surface-overlay'), 'rgb(1, 2, 3)');
 });
 
-test('form submission and validation work through the installed components', async () => {
-  const { host } = await mount(h(CinemaProvider, { theme: meadowlight }, h('form', null,
+test('form submission: an invalid form does not submit; a form completed through the public components submits once with the right data', async () => {
+  const sent = [];
+  const { host } = await mount(h(CinemaProvider, { theme: meadowlight }, h('form', { onSubmit: (e) => { e.preventDefault(); sent.push(Object.fromEntries(new FormData(e.currentTarget))); } },
     h(TextField, { label: 'Name', name: 'name', isRequired: true }), h(Select, { label: 'Tyre', name: 'tyre', isRequired: true }, items), h('button', { type: 'submit' }, 'Go'))));
-  const form = $('form', host); const name = $('input[name=name]', host);
-  assert.equal(form.checkValidity(), false); assert.equal(name.validity.valueMissing, true);
-  await type(name, 'Ada'); assert.equal(name.validity.valid, true);
-  assert.equal(form.checkValidity(), false, 'the required Select still blocks');
-  await act(async () => { const s = $('select', host); s.value = 'hard'; s.dispatchEvent(new Event('change', { bubbles: true })); });
-  const data = new FormData(form); assert.equal(data.get('name'), 'Ada'); assert.equal(data.get('tyre'), 'hard');
+  const form = $('form', host); const go = $('button[type=submit]', host);
+  await click(go); assert.strictEqual(sent.length, 0, 'an empty form does not submit'); assert.strictEqual(form.checkValidity(), false);
+  await type($('input[name=name]', host), 'Ada'); assert.strictEqual($('input[name=name]', host).validity.valid, true);
+  assert.strictEqual(form.checkValidity(), false, 'completing only the TextField leaves the form invalid');
+  await click(go); assert.strictEqual(sent.length, 0, 'a partly completed form does not submit');
+  await click($('.cin-select__trigger', host)); await flush();
+  await click([...document.querySelectorAll('[role=option]')].find((o) => o.textContent === 'Hard')); await flush();
+  assert.strictEqual($('.cin-select__value', host).textContent, 'Hard', 'the option was chosen through the Select'); assert.strictEqual(form.checkValidity(), true);
+  await click(go); assert.deepEqual(sent, [{ name: 'Ada', tyre: 'hard' }], 'submitted exactly once with the expected data');
 });
 
-test('a Select inside a Dialog: Escape closes the list first, then the dialog, and focus returns to the trigger', async () => {
+test('a Select inside a Dialog: Escape closes the list first and restores focus to the Select trigger, then closes the dialog and restores focus to its opener', async () => {
   const dialog = h(DialogTrigger, null, h(Button, null, 'Open dialog'), h(Dialog, { title: 'Pick' }, h(Select, { label: 'Tyre', name: 'tyre' }, items)));
   await mount(h(CinemaProvider, { theme: meadowlight }, dialog));
-  await open('Open dialog'); assert.ok($('[role=dialog]'));
-  await click($('[role=dialog] .cin-select__trigger')); await flush();
+  const opener = [...document.querySelectorAll('button')].find((b) => b.textContent === 'Open dialog');
+  await act(async () => opener.focus()); // a real press focuses the button first; focus restoration returns to the element focused when the dialog opened
+  await click(opener); await flush(); assert.ok($('[role=dialog]'));
+  const selectTrigger = $('[role=dialog] .cin-select__trigger'); await click(selectTrigger); await flush();
   const list = $('[role=listbox]'); assert.ok(list, 'the list opens'); assert.ok(layers()[0].contains(list));
   assert.ok(list.compareDocumentPosition($('[role=dialog]')) & Node.DOCUMENT_POSITION_PRECEDING, 'the list stacks after the dialog in the same layer');
   await key(document.activeElement, 'Escape'); await flush();
-  assert.equal($('[role=listbox]'), null, 'first Escape closes only the list'); assert.ok($('[role=dialog]'), 'the dialog stays open');
+  assert.strictEqual($('[role=listbox]'), null, 'first Escape closes only the list'); assert.ok($('[role=dialog]'), 'the dialog stays open');
+  same(document.activeElement, selectTrigger, 'the first Escape restores focus to the Select trigger');
   await key(document.activeElement, 'Escape'); await flush();
-  assert.equal($('[role=dialog]'), null, 'second Escape closes the dialog');
-  assert.equal(document.activeElement.textContent, 'Open dialog', 'focus returns to the trigger');
+  assert.strictEqual($('[role=dialog]'), null, 'second Escape closes the dialog');
+  same(document.activeElement, opener, 'the second Escape restores focus to the Dialog opener');
 });

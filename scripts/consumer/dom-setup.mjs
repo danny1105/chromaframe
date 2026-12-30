@@ -7,5 +7,5 @@ const { window } = dom;
 const globals = Object.getOwnPropertyNames(window).filter((k) => /^(HTML|SVG|DOM|CSS)|^(Node|Element|Document|Event|UIEvent|MouseEvent|KeyboardEvent|FocusEvent|InputEvent|CustomEvent|EventTarget|FormData|Blob|File|Text|Range|Selection|ShadowRoot|Attr|NodeList|MutationObserver|getComputedStyle)/.test(k));
 for (const key of ['window', 'document', 'navigator', 'requestAnimationFrame', 'cancelAnimationFrame', ...globals]) Object.defineProperty(globalThis, key, { value: window[key], configurable: true, writable: true });
 window.matchMedia ??= () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
-Element.prototype.scrollIntoView ??= () => {};
+Element.prototype.scrollIntoView ??= () => {}; Element.prototype.scrollTo ??= () => {}; // jsdom has neither; React Aria scrolls the selected option into view
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
