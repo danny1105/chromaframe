@@ -13,7 +13,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => finish(130)
 const watchdog = setTimeout(() => { out('FAIL', 'checker timeout (150 s)'); finish(1); }, 150000); watchdog.unref();
 
 // Runs in the page: current computed values, library probes, outside-element snapshots.
-const inPage = ({ elements, outside }) => {
+const inPage = ({ elements, outside, tokenNames = [] }) => {
   const probeHost = document.querySelector('#root .cin-scope'); const body = getComputedStyle(document.body);
   const probe = (css, expr) => { const el = document.createElement('div'); el.style.setProperty('border-style', 'solid'); el.style.setProperty(css, expr); probeHost.append(el); const v = getComputedStyle(el).getPropertyValue(css); el.remove(); return v; };
   const result = { elements: {}, outside: {}, body: { fontFamily: body.fontFamily, fontSize: body.fontSize }, tokens: {}, sheets: [...document.styleSheets].map((s) => (s.href || 'inline').split('/').pop()) };
@@ -22,6 +22,7 @@ const inPage = ({ elements, outside }) => {
     const cs = getComputedStyle(el); result.elements[name] = { computed: Object.fromEntries(spec.props.map((p) => [p, cs[p]])), probes: Object.fromEntries(spec.probes.map(([p, css, expr]) => [p, probe(css, expr)])) };
   }
   for (const sel of outside) { const el = document.querySelector(sel); const cs = getComputedStyle(el); result.outside[sel] = Object.fromEntries([...cs].map((p) => [p, cs.getPropertyValue(p)])); }
+  result.tokenValues = probeHost ? Object.fromEntries(tokenNames.map((n) => [n, getComputedStyle(probeHost).getPropertyValue(n)])) : {}; result.controlProbe = probeHost ? probe('padding-left', `var(${tokenNames.at(-1)})`) : ''; // the last name is the removed-token control
   for (const sel of ['html', 'body', '#outside h1', '#outside button']) result.tokens[sel] = getComputedStyle(document.querySelector(sel)).getPropertyValue('--cin-color-action-primary-bg');
   return result;
 };
@@ -32,6 +33,7 @@ const inPage = ({ elements, outside }) => {
   try { browser = await chromium.launch(); } catch (e) { out('FAIL', 'tooling: Chromium cannot be launched', String(e.message).split('\n')[0]); process.exit(2); }
   out('info', `chromium ${browser.version()}`);
   const results = {};
+  const NAMES = [...new Set(Object.values(lib.ELEMENTS).flatMap((e) => Object.values(e.library).flatMap(([, expr]) => lib.tokenNames(expr)))), lib.CONTROL_TOKEN];
   for (const page of lib.PAGES) {
     const context = await browser.newContext({ viewport: { width: 1000, height: 800 }, deviceScaleFactor: 1 }); const tab = await context.newPage();
     const errors = []; const warnings = [];
@@ -41,7 +43,7 @@ const inPage = ({ elements, outside }) => {
     await tab.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
     await tab.goto(`${base}${page.name}/${page.name}.html`, { waitUntil: 'load' });
     if (lib.hasLibrary(page)) await tab.waitForSelector('#root .cin-button', { timeout: 10000 }).catch(() => errors.push('the provider tree did not render'));
-    const specs = { elements: Object.fromEntries(Object.entries(lib.ELEMENTS).map(([n, e]) => { const ex = lib.expectations(e, page.winner ?? 'library', lib.hasConsumer(page)); return [n, { sel: e.sel, props: ex.map((x) => x[0]), probes: ex.filter((x) => x[1] === 'probe').map((x) => [x[0], x[2], x[3]]) }]; })), outside: lib.OUTSIDE };
+    const specs = { elements: Object.fromEntries(Object.entries(lib.ELEMENTS).map(([n, e]) => { const ex = lib.expectations(e, page.winner ?? 'library', lib.hasConsumer(page)); return [n, { sel: e.sel, props: ex.map((x) => x[0]), probes: ex.filter((x) => x[1] === 'probe').map((x) => [x[0], x[2], x[3]]) }]; })), outside: lib.OUTSIDE, tokenNames: NAMES };
     results[page.name] = await tab.evaluate(inPage, lib.hasLibrary(page) ? specs : { elements: {}, outside: lib.OUTSIDE }).catch((e) => ({ failed: e.message }));
     check(`${page.name}: no page errors or failed requests`, errors.length === 0, errors);
     for (const w of warnings) out('warn', `${page.name}: console warning`, w);
@@ -58,7 +60,7 @@ const inPage = ({ elements, outside }) => {
         hold(got.computed[prop] === expected, `${page.name}: ${name}.${prop} is the ${kind === 'probe' ? 'library' : b} value (${expected})`, { got: got.computed[prop], expected });
         // A discriminating expectation needs a consumer value to differ from: only pages that carry consumer CSS can tell the two apart.
         if (kind === 'probe' && lib.hasConsumer(page) && el.consumer[prop] !== undefined) { const own = String(el.consumer[prop]).startsWith('=body.') ? r.body[el.consumer[prop].slice(6)] : el.consumer[prop]; hold(own !== expected, `${page.name}: ${name}.${prop} expectation discriminates library from consumer`, { library: expected, consumer: own }); }
-        if (kind === 'probe') hold(expected !== '', `${page.name}: ${name}.${prop} the token resolves to a value`, expected);
+        if (kind === 'probe') hold(lib.missingTokens(lib.tokenNames(b), r.tokenValues).length === 0, `${page.name}: ${name}.${prop} the referenced token ${b} exists and is non-empty in the provider scope`, r.tokenValues);
       }
       out('ok', `${page.name}: ${name}: ${held} criteria hold (computed values, discrimination, token resolution)`);
     }
@@ -78,6 +80,8 @@ const inPage = ({ elements, outside }) => {
     failed += unexpected; if (unexpected === 0) out('ok', `${page.name}: ${lib.OUTSIDE.length} outside-provider elements match ${page.baseline} (${Object.keys(r.outside.body).length} computed properties each)`);
     check(`${page.name}: no ChromaFrame theme token (colour, radius, font, shadow) is defined outside a provider`, Object.values(r.tokens).every((v) => v === ''), r.tokens);
   }
+  const control = results['lib-only']; // a probe cannot see a missing token (it computes an inherited or initial value); the explicit check must
+  check('negative control: a removed token is reported missing although a probe that uses it still computes a value', !!control && !control.failed && lib.missingTokens([lib.CONTROL_TOKEN], control.tokenValues).length === 1 && control.controlProbe !== '', control && { controlProbe: control.controlProbe });
   out('info', 'late-reset-layer demonstrates the hazard: a reset layer declared after ChromaFrame outranks it');
   out(failed ? 'FAIL' : 'ok', failed ? `${failed} criteria failed` : 'all coexistence criteria passed (Chromium only; Firefox, WebKit, forced colours and screen readers are not covered)');
   await finish(failed ? 1 : 0);

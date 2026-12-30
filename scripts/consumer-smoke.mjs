@@ -84,12 +84,14 @@ async function main() {
   const dev = lib.devDependencies; const npm = join(dirname(process.execPath), 'npm');
   // --browser needs external Chromium tooling: refuse before the long build, never skip the browser assertions silently.
   const browser = process.argv.includes('--browser'); const nodePath = process.env.CIN_BROWSER_NODE_PATH;
+  const at = process.argv.indexOf('--drop-token'); const dropToken = at > 0 ? process.argv[at + 1] : undefined; // negative test: needs --browser
+  if (at > 0 && (!browser || !/^--cin-[\w-]+$/.test(dropToken ?? ''))) throw new Error('--drop-token <--cin-token-name> must be used together with --browser');
   if (browser) { const problem = browserToolingProblem(nodePath); if (problem) throw new Error(problem); }
   if (!process.argv.includes('--skip-build')) { must('build', npm, ['run', 'build'], ROOT); ok('built the library'); }
   const cleanups = [];
   await withTemp(async (tmp) => {
-    // One handler: stop the static server and the checker child first, then remove the temporary consumer.
-    for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, () => { for (const stop of cleanups.splice(0)) try { stop(); } catch {} rmSync(tmp, { recursive: true, force: true }); process.exit(130); });
+    // One handler: stop the static server and the checker child (bounded: SIGTERM, then SIGKILL) and only then remove the temporary consumer.
+    for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, async () => { for (const stop of cleanups.splice(0)) try { await stop(); } catch { /* best effort */ } rmSync(tmp, { recursive: true, force: true }); process.exit(130); });
     assert(!realpathSync(tmp).startsWith(ROOT + sep), 'the consumer must live outside the repository');
     const pack = join(tmp, 'pack'); const app = join(tmp, 'app'); mkdirSync(pack); mkdirSync(join(app, 'src'), { recursive: true });
     // 1. A real tarball and its inventory.
@@ -161,7 +163,7 @@ async function main() {
     assert(counts.tests > 0 && counts.pass === counts.tests && !counts.fail && !counts.skipped, `render matrix counts: ${JSON.stringify(counts)}`);
     ok(`render matrix in jsdom against the installed package: ${counts.pass} of ${counts.tests} tests passed (components, theme and mode switching, identity, values, focus, open overlays, nested scopes, forms, Select in Dialog)`);
     // 7. (--browser) The same installed package in a production build, in real Chromium: CSS coexistence.
-    if (browser) await runBrowser({ app, nm: join(app, 'node_modules'), env, nodePath, cleanups, ok });
+    if (browser) await runBrowser({ app, nm: join(app, 'node_modules'), env, nodePath, cleanups, ok, dropToken });
     console.log(`consumer smoke test passed${browser ? ' (including the Chromium checks)' : ''}; temporary files removed`);
   });
 }

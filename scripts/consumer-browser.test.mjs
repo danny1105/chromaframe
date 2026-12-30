@@ -1,13 +1,13 @@
 // E04-S11b-2a: unit tests of the `--browser` pieces that do not need Chromium (the Chromium run itself is owner-run).
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { browserToolingProblem, respond } from './consumer/browser.mjs';
-import { ELEMENTS, PAGES, builtPageProblems, expectations, fixtureFiles, hasConsumer, hasLibrary, layerOrder, linkedCss, viteConfig } from './consumer/coexistence.mjs';
+import { browserToolingProblem, respond, runChecker, stopChild } from './consumer/browser.mjs';
+import { CONTROL_TOKEN, ELEMENTS, PAGES, builtPageProblems, expectations, fixtureFiles, hasConsumer, hasLibrary, layerOrder, linkedCss, missingTokens, tokenNames, viteConfig, withoutToken } from './consumer/coexistence.mjs';
 import { withTemp } from './consumer-smoke.mjs';
 
 const here = (f) => fileURLToPath(new URL(f, import.meta.url));
@@ -41,6 +41,18 @@ test('layerOrder and builtPageProblems judge the built CSS, not the sources', ()
   assert.deepEqual(builtPageProblems(page('layered-lib-first'), `@layer reset,cin.tokens,cin.components;${lib}${reset}`), []);
   assert.match(builtPageProblems(page('layered-lib-first'), `${lib}${reset}`).join(), /layer order is \[cin\.tokens > cin\.components > reset\]/, 'a dropped order statement is caught');
   assert.deepEqual(builtPageProblems(page('late-reset-layer'), `${lib}${reset}`), [], 'the late-declared reset hazard is the intended order of its page');
+  // Physical sheet order is judged apart from layer precedence: the explicit statement keeps the layers right while the sheets are reversed.
+  const statement = '@layer reset,cin.tokens,cin.components;';
+  assert.deepEqual(builtPageProblems(page('layered-app-first'), `${statement}${reset}${lib}`), []);
+  for (const [name, wrong] of [['layered-lib-first', `${statement}${reset}${lib}`], ['layered-app-first', `${statement}${lib}${reset}`], ['late-reset-layer', `${reset}${lib}`]]) assert.match(builtPageProblems(page(name), wrong).join(), /other import order/, name);
+});
+
+test('a missing custom property is detected explicitly, because a probe that uses it still computes a value', () => {
+  assert.deepEqual(tokenNames('var(--cin-space-4, 1px) var(--cin-text-md)'), ['--cin-space-4', '--cin-text-md']);
+  const values = { '--cin-space-4': '1rem', '--cin-text-md': ' ', '--cin-border-width': '' };
+  assert.deepEqual(missingTokens(['--cin-space-4', '--cin-text-md', '--cin-border-width', '--cin-absent', '--cin-absent'], values), ['--cin-text-md', '--cin-border-width', '--cin-absent']);
+  assert.deepEqual(missingTokens([CONTROL_TOKEN], {}), [CONTROL_TOKEN]);
+  for (const el of Object.values(ELEMENTS)) for (const [, expr] of Object.values(el.library)) assert.ok(tokenNames(expr).length > 0, expr);
 });
 
 test('linkedCss returns inline styles and linked sheets in document order', () => {
@@ -94,5 +106,52 @@ test('the checker exits 2, naming the tooling, when Playwright cannot be loaded'
   const dir = mkdtempSync(join(tmpdir(), 'cin-chk-')); try {
     const r = spawnSync(process.execPath, [here('./consumer/browser-check.cjs'), 'http://127.0.0.1:1/'], { env: { PATH: process.env.PATH, NODE_PATH: dir }, encoding: 'utf8' });
     assert.equal(r.status, 2); assert.match(r.stdout + r.stderr, /playwright/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('withoutToken removes one custom property declaration and nothing that merely references it or shares its prefix', () => {
+  assert.equal(withoutToken('a{--cin-space-4: 1rem;--cin-space-40:2;--x:var(--cin-space-4)}', '--cin-space-4'), 'a{--cin-space-40:2;--x:var(--cin-space-4)}');
+});
+
+test('--drop-token is refused without --browser or with a malformed name, before any build', () => {
+  for (const args of [['--drop-token', '--cin-space-4'], ['--browser', '--drop-token', 'space-4']]) {
+    const r = spawnSync(process.execPath, [here('./consumer-smoke.mjs'), ...args], { env: { PATH: process.env.PATH, CIN_BROWSER_NODE_PATH: here('../node_modules') }, encoding: 'utf8' });
+    assert.notEqual(r.status, 0); assert.match(r.stderr, /--drop-token <--cin-token-name> must be used together with --browser/); assert.doesNotMatch(r.stdout, /ok {2}built/);
+  }
+});
+
+// Children for the shutdown tests: ones that exit on SIGTERM, ones that ignore it, and a bystander that must never be signalled.
+const spawnNode = (code) => spawn(process.execPath, ['-e', code], { stdio: ['ignore', 'pipe', 'ignore'] });
+const ready = (child) => new Promise((resolve) => child.stdout.once('data', resolve));
+const gone = (pid) => { try { process.kill(pid, 0); return false; } catch { return true; } };
+const STUBBORN = "process.on('SIGTERM', () => {}); console.log('ready'); setInterval(() => {}, 1000);";
+
+test('stopChild ends a cooperative child with SIGTERM, a stubborn one with SIGKILL after the grace period, and ignores finished or unstarted children', async () => {
+  const bystander = spawnNode('setInterval(() => {}, 1000)');
+  try {
+    const polite = spawnNode('console.log("ready"); setInterval(() => {}, 1000)'); await ready(polite); await stopChild(polite, 5000); assert.equal(polite.signalCode, 'SIGTERM');
+    const stubborn = spawnNode(STUBBORN); await ready(stubborn); const start = Date.now(); await stopChild(stubborn, 300);
+    assert.equal(stubborn.signalCode, 'SIGKILL'); assert.ok(Date.now() - start >= 250);
+    const done = spawnNode(''); await new Promise((r) => done.once('exit', r)); await stopChild(done);
+    const missing = spawn('/nonexistent/binary-for-test'); await new Promise((r) => missing.once('error', r)); await stopChild(missing); await stopChild(null);
+    assert.equal(bystander.exitCode, null); assert.equal(bystander.signalCode, null, 'no other process is signalled');
+  } finally { bystander.kill('SIGKILL'); }
+});
+
+test('runChecker reports success and failure, and always stops its child, on timeout and on interruption', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cin-run-')); const script = (name, code) => { writeFileSync(join(dir, name), code); return join(dir, name); };
+  const opts = { cwd: dir, env: { PATH: process.env.PATH }, timeoutMs: 20000, graceMs: 300 }; const cleanups = [];
+  try {
+    assert.deepEqual(await runChecker(script('ok.cjs', 'console.log("hello")'), [], { ...opts, cleanups }), { code: 0, output: 'hello\n' });
+    assert.equal((await runChecker(script('bad.cjs', 'process.exit(3)'), [], { ...opts, cleanups })).code, 3);
+    assert.deepEqual(cleanups, [], 'nothing stays registered after a normal run');
+    // A checker that ignores SIGTERM and records its pid: both a timeout and an interruption must still end it (SIGKILL after the grace period).
+    const stubborn = script('stubborn.cjs', "require('fs').writeFileSync(__dirname + '/pid', String(process.pid)); " + STUBBORN);
+    const pid = () => Number(readFileSync(join(dir, 'pid'), 'utf8'));
+    await assert.rejects(runChecker(stubborn, [], { ...opts, cleanups, timeoutMs: 600 }), /timed out after 0\.6 s/);
+    assert.ok(gone(pid()), 'the timed-out checker is dead'); assert.deepEqual(cleanups, []);
+    const running = runChecker(stubborn, [], { ...opts, cleanups }); await new Promise((r) => setTimeout(r, 500));
+    assert.equal(cleanups.length, 1); await cleanups[0](); // what the SIGINT and SIGTERM handler does
+    assert.ok(gone(pid()), 'the interrupted checker is dead'); assert.equal((await running).code, 1); assert.deepEqual(cleanups, []);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
