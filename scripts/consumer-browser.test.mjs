@@ -7,8 +7,9 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { browserToolingProblem, respond, runChecker, stopChild } from './consumer/browser.mjs';
-import { CONTROL_TOKEN, ELEMENTS, PAGES, builtPageProblems, expectations, fixtureFiles, hasConsumer, hasLibrary, layerOrder, linkedCss, missingTokens, tokenNames, viteConfig, withoutToken } from './consumer/coexistence.mjs';
-import { withTemp } from './consumer-smoke.mjs';
+import { CONTROL_TOKEN, ELEMENTS, PAGES, builtPageProblems, expectations, fixtureFiles, hasConsumer, hasLibrary, layerOrder, linkedCss, dropTokenProblem, missingTokens, tokenNames, viteConfig, withoutToken } from './consumer/coexistence.mjs';
+import { exposed, expectedColour, interactionFiles, INTERACTION_PAGE, near } from './consumer/interactions.mjs';
+import { nodeProblem, withTemp } from './consumer-smoke.mjs';
 
 const here = (f) => fileURLToPath(new URL(f, import.meta.url));
 const page = (name) => PAGES.find((p) => p.name === name);
@@ -146,12 +147,45 @@ test('runChecker reports success and failure, and always stops its child, on tim
     assert.equal((await runChecker(script('bad.cjs', 'process.exit(3)'), [], { ...opts, cleanups })).code, 3);
     assert.deepEqual(cleanups, [], 'nothing stays registered after a normal run');
     // A checker that ignores SIGTERM and records its pid: both a timeout and an interruption must still end it (SIGKILL after the grace period).
-    const stubborn = script('stubborn.cjs', "require('fs').writeFileSync(__dirname + '/pid', String(process.pid)); " + STUBBORN);
-    const pid = () => Number(readFileSync(join(dir, 'pid'), 'utf8'));
-    await assert.rejects(runChecker(stubborn, [], { ...opts, cleanups, timeoutMs: 600 }), /timed out after 0\.6 s/);
-    assert.ok(gone(pid()), 'the timed-out checker is dead'); assert.deepEqual(cleanups, []);
-    const running = runChecker(stubborn, [], { ...opts, cleanups }); await new Promise((r) => setTimeout(r, 500));
-    assert.equal(cleanups.length, 1); await cleanups[0](); // what the SIGINT and SIGTERM handler does
-    assert.ok(gone(pid()), 'the interrupted checker is dead'); assert.equal((await running).code, 1); assert.deepEqual(cleanups, []);
+    // Readiness is explicit: the checker writes `<nonce> <pid>` only AFTER installing its SIGTERM handler, and the file is removed before every run, so a stale file or a reused pid cannot satisfy the test.
+    const stubborn = script('stubborn.cjs', STUBBORN + " require('fs').writeFileSync(__dirname + '/ready', process.argv[2] + ' ' + process.pid);");
+    const start = async (nonce, extra) => { rmSync(join(dir, 'ready'), { force: true }); const run = runChecker(stubborn, [nonce], { ...opts, cleanups, ...extra }); run.catch(() => {}); let text = ''; for (let i = 0; i < 250 && !text.startsWith(nonce); i++) { await new Promise((r) => setTimeout(r, 20)); try { text = readFileSync(join(dir, 'ready'), 'utf8'); } catch { /* not ready yet */ } } assert.ok(text.startsWith(`${nonce} `), 'the checker signalled readiness'); return { run, pid: Number(text.split(' ')[1]) }; };
+    const timed = await start('n1', { timeoutMs: 1500 }); await assert.rejects(timed.run, /timed out after 1\.5 s/);
+    assert.ok(gone(timed.pid), 'the timed-out checker is dead'); assert.deepEqual(cleanups, []);
+    const live = await start('n2'); assert.equal(cleanups.length, 1); await cleanups[0](); // what the SIGINT and SIGTERM handler does
+    assert.ok(gone(live.pid), 'the interrupted checker is dead'); assert.equal((await live.run).code, 1); assert.deepEqual(cleanups, []);
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('--drop-token needs the exact missing-token diagnostic and the expected checker exit code', () => {
+  const line = (...missing) => `FAIL lib-only: button.paddingLeft the referenced token var(--cin-space-4) exists and is non-empty in the provider scope ${JSON.stringify({ missing })}`;
+  assert.equal(dropTokenProblem(line('--cin-space-4'), 1, '--cin-space-4'), null);
+  assert.match(dropTokenProblem(line('--cin-space-40'), 1, '--cin-space-4'), /no FAIL line reports --cin-space-4 as missing \(reported: --cin-space-40\)/, 'a longer name is not a match');
+  assert.match(dropTokenProblem('FAIL something else {"--cin-space-4":""}', 1, '--cin-space-4'), /reported: nothing/, 'a token mentioned in other detail is not a report');
+  assert.match(dropTokenProblem(line('--cin-space-4'), 2, '--cin-space-4'), /exited 2, expected 1/); assert.match(dropTokenProblem(line('--cin-space-4'), 0, '--cin-space-4'), /exited 0/);
+});
+
+test('Node preflight accepts jsdom\'s supported range and refuses anything else with an actionable message', () => {
+  const range = '^22.22.2 || ^24.15.0 || >=26.0.0';
+  for (const v of ['22.22.2', '22.23.0', '24.15.0', '24.24.0', '26.0.0', '27.1.0']) assert.equal(nodeProblem(v, range, '24.24.0'), null, v);
+  for (const v of ['22.14.0', '22.22.1', '23.5.0', '24.14.9', '25.1.0']) assert.match(nodeProblem(v, range, '24.24.0'), /Node \S+ cannot run the jsdom render matrix .*nvm use.*24\.24\.0/, v);
+});
+
+test('the interactions page is one more built page with its own self-mounting app, and expected colours come from palette data', () => {
+  const files = interactionFiles(); assert.deepEqual(Object.keys(files).sort(), ['interactions-app.js', 'interactions.html', 'interactions.js']);
+  assert.match(files['interactions.js'], /import 'chromaframe\/styles.css';[\s\S]*import '.\/interactions-app.js';/); assert.doesNotMatch(files['interactions.js'], /mount\(/);
+  assert.ok(!PAGES.includes(INTERACTION_PAGE) && hasLibrary(INTERACTION_PAGE) && !hasConsumer(INTERACTION_PAGE), 'it is not a coexistence page');
+  assert.deepEqual(builtPageProblems(INTERACTION_PAGE, '@layer cin.tokens,cin.components;@layer cin.components{.cin-button{color:red}}'), []);
+  const theme = { primitives: { a: { l: 0.5, c: 0.1, h: 120 } }, semantic: { dark: { 'color-x': { ref: 'a' } } } };
+  assert.equal(expectedColour(theme, 'dark', 'color-x'), 'oklch(0.5 0.1 120)'); assert.throws(() => expectedColour(theme, 'light', 'color-x'));
+  assert.ok(near([10, 20, 30, 255], [11, 18, 30, 255]) && !near([10, 20, 30, 255], [14, 20, 30, 255]) && !near(null, [0]) && !near([1, 2], [1, 2, 3]));
+});
+
+test('exposed() finds the part of an overlay outside the clip and safe sample points that avoid its edges, and refuses an overlay that is not outside', () => {
+  const clip = { x: 20, y: 200, right: 300, bottom: 290 };
+  const below = exposed({ x: 30, y: 280, right: 120, bottom: 350 }, clip); assert.deepEqual(below.slab, { x: 30, y: 290, right: 120, bottom: 350 });
+  assert.deepEqual(below.points, [{ x: 35, y: 311 }, { x: 35, y: 329 }, { x: 115, y: 311 }, { x: 115, y: 329 }]);
+  const right = exposed({ x: 244, y: 250, right: 756, bottom: 400 }, clip); assert.deepEqual(right.points, [{ x: 751, y: 303 }, { x: 751, y: 348 }], 'only the edge strip that lies in the exposed part');
+  assert.equal(exposed({ x: 40, y: 210, right: 100, bottom: 250 }, clip), null, 'an overlay wholly inside the clip is not a valid fixture');
+  assert.equal(exposed({ x: 40, y: 285, right: 100, bottom: 295 }, clip), null, 'a sliver is too thin to sample');
 });

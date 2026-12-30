@@ -10,7 +10,7 @@ const out = (kind, label, detail) => console.log(`${kind.padEnd(4)} ${label}${de
 const check = (label, pass, detail) => { if (!pass) failed++; out(pass ? 'ok' : 'FAIL', label, pass ? undefined : detail); };
 const finish = async (code) => { try { await Promise.race([browser?.close(), new Promise((r) => setTimeout(r, 5000))]); } catch { /* closing a dead browser */ } process.exit(code); };
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => finish(130));
-const watchdog = setTimeout(() => { out('FAIL', 'checker timeout (150 s)'); finish(1); }, 150000); watchdog.unref();
+const watchdog = setTimeout(() => { out('FAIL', 'checker timeout (200 s)'); finish(1); }, 200000); watchdog.unref();
 
 // Runs in the page: current computed values, library probes, outside-element snapshots.
 const inPage = ({ elements, outside, tokenNames = [] }) => {
@@ -60,7 +60,7 @@ const inPage = ({ elements, outside, tokenNames = [] }) => {
         hold(got.computed[prop] === expected, `${page.name}: ${name}.${prop} is the ${kind === 'probe' ? 'library' : b} value (${expected})`, { got: got.computed[prop], expected });
         // A discriminating expectation needs a consumer value to differ from: only pages that carry consumer CSS can tell the two apart.
         if (kind === 'probe' && lib.hasConsumer(page) && el.consumer[prop] !== undefined) { const own = String(el.consumer[prop]).startsWith('=body.') ? r.body[el.consumer[prop].slice(6)] : el.consumer[prop]; hold(own !== expected, `${page.name}: ${name}.${prop} expectation discriminates library from consumer`, { library: expected, consumer: own }); }
-        if (kind === 'probe') hold(lib.missingTokens(lib.tokenNames(b), r.tokenValues).length === 0, `${page.name}: ${name}.${prop} the referenced token ${b} exists and is non-empty in the provider scope`, r.tokenValues);
+        if (kind === 'probe') hold(lib.missingTokens(lib.tokenNames(b), r.tokenValues).length === 0, `${page.name}: ${name}.${prop} the referenced token ${b} exists and is non-empty in the provider scope`, { missing: lib.missingTokens(lib.tokenNames(b), r.tokenValues) });
       }
       out('ok', `${page.name}: ${name}: ${held} criteria hold (computed values, discrimination, token resolution)`);
     }
@@ -82,6 +82,7 @@ const inPage = ({ elements, outside, tokenNames = [] }) => {
   }
   const control = results['lib-only']; // a probe cannot see a missing token (it computes an inherited or initial value); the explicit check must
   check('negative control: a removed token is reported missing although a probe that uses it still computes a value', !!control && !control.failed && lib.missingTokens([lib.CONTROL_TOKEN], control.tokenValues).length === 1 && control.controlProbe !== '', control && { controlProbe: control.controlProbe });
+  await require('./scenarios.cjs')({ browser, base, inter: await import(pathToFileURL(join(__dirname, 'interactions.mjs')).href), check, out }); // S11b-2b: themes and interactions
   out('info', 'late-reset-layer demonstrates the hazard: a reset layer declared after ChromaFrame outranks it');
   out(failed ? 'FAIL' : 'ok', failed ? `${failed} criteria failed` : 'all coexistence criteria passed (Chromium only; Firefox, WebKit, forced colours and screen readers are not covered)');
   await finish(failed ? 1 : 0);

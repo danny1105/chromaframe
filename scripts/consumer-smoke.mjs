@@ -35,6 +35,12 @@ export const privateFindings = (text) => PRIVATE.filter(([re]) => re.test(text))
 // Peer ranges of the form "^18.2 || ^19".
 export const satisfiesPeer = (range, version) => { const [maj, min] = version.split('.').map(Number); return range.split('||').some((r) => { const [a, b = '0'] = r.trim().replace('^', '').split('.'); return maj === Number(a) && min >= Number(b); }); };
 export const exportProblems = (names) => [...PUBLIC_EXPORTS.filter((n) => !names.includes(n)).map((n) => `missing export ${n}`), ...names.filter((n) => !PUBLIC_EXPORTS.includes(n)).map((n) => `unexpected export ${n}`)];
+// The jsdom render matrix needs the Node range jsdom declares ("^22.22.2 || ^24.15.0 || >=26.0.0"); an older Node fails deep inside undici with an unreadable stack.
+export function nodeProblem(version, range, nvmrc) {
+  const [maj, min, pat] = version.split('.').map(Number);
+  const fits = range.split('||').some((clause) => { const m = /^\s*(\^|>=)(\d+)\.(\d+)\.(\d+)\s*$/.exec(clause); if (!m) return false; const [a, b, c] = m.slice(2).map(Number); return (maj > a || (maj === a && (min > b || (min === b && pat >= c)))) && (m[1] === '>=' || maj === a); });
+  return fits ? null : `Node ${version} cannot run the jsdom render matrix (jsdom requires ${range}). Run \`nvm use\` (the repository's .nvmrc is ${nvmrc}) and try again.`;
+}
 // Removes the directory when `fn` returns, throws, or (for an async fn) settles.
 export function withTemp(fn) {
   const dir = mkdtempSync(join(tmpdir(), 'cin-consumer-')); const clean = () => rmSync(dir, { recursive: true, force: true });
@@ -87,6 +93,8 @@ async function main() {
   const at = process.argv.indexOf('--drop-token'); const dropToken = at > 0 ? process.argv[at + 1] : undefined; // negative test: needs --browser
   if (at > 0 && (!browser || !/^--cin-[\w-]+$/.test(dropToken ?? ''))) throw new Error('--drop-token <--cin-token-name> must be used together with --browser');
   if (browser) { const problem = browserToolingProblem(nodePath); if (problem) throw new Error(problem); }
+  // Usage and tooling errors come first, so they are reported identically on every Node; only then is the Node version checked, before the long build.
+  const nodeIssue = nodeProblem(process.versions.node, JSON.parse(readFileSync(join(ROOT, 'node_modules/jsdom/package.json'), 'utf8')).engines.node, readFileSync(join(ROOT, '.nvmrc'), 'utf8').trim()); if (nodeIssue) throw new Error(nodeIssue);
   if (!process.argv.includes('--skip-build')) { must('build', npm, ['run', 'build'], ROOT); ok('built the library'); }
   const cleanups = [];
   await withTemp(async (tmp) => {

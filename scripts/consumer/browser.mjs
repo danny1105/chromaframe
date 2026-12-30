@@ -6,7 +6,8 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFi
 import { createServer } from 'node:http';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PAGES, builtPageProblems, fixtureFiles, linkedCss, viteConfig, withoutToken } from './coexistence.mjs';
+import { PAGES, builtPageProblems, fixtureFiles, linkedCss, viteConfig, withoutToken, dropTokenProblem } from './coexistence.mjs';
+import { INTERACTION_PAGE, interactionFiles } from './interactions.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.map': 'application/json' };
@@ -62,9 +63,9 @@ export async function runChecker(script, args, { cwd, env, timeoutMs, cleanups, 
 // Builds the fixture, verifies the built stylesheets, serves them and runs the checker. `env` is the consumer's hermetic environment;
 // only the checker child gets NODE_PATH. `cleanups` receives functions that stop what this step started (signals, failures, timeouts).
 // `dropToken` (negative test): removes that custom property from the temporary consumer's installed copy first; the checker must then FAIL naming it.
-export async function runBrowser({ app, nm, env, nodePath, cleanups, ok, dropToken, timeoutMs = 240000 }) {
+export async function runBrowser({ app, nm, env, nodePath, cleanups, ok, dropToken, timeoutMs = 300000 }) {
   const dir = join(app, 'browser'); mkdirSync(dir);
-  for (const [name, text] of Object.entries(fixtureFiles())) writeFileSync(join(dir, name), text);
+  for (const [name, text] of Object.entries({ ...fixtureFiles(), ...interactionFiles() })) writeFileSync(join(dir, name), text);
   if (dropToken) {
     const dist = join(nm, 'chromaframe', 'dist'); let n = 0;
     for (const f of readdirSync(dist, { recursive: true }).filter((f) => f.endsWith('.css'))) { const css = readFileSync(join(dist, f), 'utf8'); const cut = withoutToken(css, dropToken); if (cut !== css) { writeFileSync(join(dist, f), cut); n++; } }
@@ -72,7 +73,8 @@ export async function runBrowser({ app, nm, env, nodePath, cleanups, ok, dropTok
     ok(`negative test: removed ${dropToken} from ${n} CSS file(s) of the temporary consumer's installed copy (the repository is untouched)`);
   }
   const dist = join(app, 'dist-browser'); const problems = [];
-  for (const page of PAGES) {
+  const built = [...PAGES, INTERACTION_PAGE];
+  for (const page of built) {
     writeFileSync(join(app, 'vite.browser.config.mjs'), viteConfig(page));
     const build = spawnSync(join(nm, '.bin/vite'), ['build', '--config', 'vite.browser.config.mjs'], { cwd: app, env, encoding: 'utf8' });
     if (build.status !== 0) throw new Error(`browser fixture build of ${page.name} failed\n${(build.stdout + build.stderr).split('\n').slice(-20).join('\n')}`);
@@ -80,14 +82,14 @@ export async function runBrowser({ app, nm, env, nodePath, cleanups, ok, dropTok
     problems.push(...builtPageProblems(page, css).map((p) => `${page.name}: ${p}`));
   }
   if (problems.length) throw new Error(`the production build does not preserve the intended stylesheet order:\n${problems.join('\n')}`);
-  ok(`production build of ${PAGES.length} fixture pages: layer order, library and consumer stylesheets and their import order verified in the built CSS`);
+  ok(`production build of ${built.length} fixture pages: layer order, library and consumer stylesheets and their import order verified in the built CSS`);
   const server = staticServer(dist); await new Promise((resolveListen, reject) => { server.once('error', (e) => reject(new Error(`cannot start the static server: ${e.message}`))); server.listen(0, '127.0.0.1', resolveListen); });
   const base = `http://127.0.0.1:${server.address().port}/`;
   const stopServer = () => { server.close(); server.closeAllConnections?.(); }; cleanups.push(stopServer);
   try {
     const { code, output } = await runChecker(join(HERE, 'browser-check.cjs'), [base], { cwd: dirname(app), env: { ...env, NODE_PATH: nodePath }, timeoutMs, cleanups });
     if (dropToken) {
-      if (!output.split('\n').some((l) => l.startsWith('FAIL') && l.includes(dropToken))) throw new Error(`negative test failed: removing ${dropToken} was not reported by the checker`);
+      const problem = dropTokenProblem(output, code, dropToken); if (problem) throw new Error(`negative test failed: ${problem}`);
       return ok(`negative test: removing ${dropToken} was detected (the FAIL lines above are the expected result)`);
     }
     if (code !== 0) throw new Error(`the browser checker failed (exit ${code}); see the FAIL lines above`);
