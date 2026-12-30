@@ -6,6 +6,7 @@ Single source of truth for the plan is `../epic.md`. Everything else is evidence
 |---|---|---|
 | `../epic.md` | Execution plan + decision log | **Current plan.** Items not in its decision log are not approved. |
 | `PUBLIC-PRIVATE-BOUNDARY.md` | Public/private documentation boundary | **Current rule** (pending owner approval of this commit). |
+| `browser-handover.md` | Browser testing handover (E04-S11b-2c) | **Evidence.** What the owner-run Chromium checks of the packed consumer smoke test show, how to reproduce them, known limitation and unverified areas. |
 | `governance/GOVERNANCE.md` | Governance v3 | **Approved.** In force manually; enforcement only via approved stories. |
 | `governance/exceptions.md` | Exception log | Only the owner's written approvals; contains the one-time initial-import exception. |
 | `spikes/SPIKE-PLAN-headless.md` | Spike plan (E01-S02): criteria and fixed weights | Approved in principle; partially executed (see epic.md). |
