@@ -87,13 +87,14 @@ console.log(JSON.stringify({ names: Object.keys(mod), entry: import.meta.resolve
 
 async function main() {
   const lib = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
-  const nodeIssue = nodeProblem(process.versions.node, JSON.parse(readFileSync(join(ROOT, 'node_modules/jsdom/package.json'), 'utf8')).engines.node, readFileSync(join(ROOT, '.nvmrc'), 'utf8').trim()); if (nodeIssue) throw new Error(nodeIssue);
   const dev = lib.devDependencies; const npm = join(dirname(process.execPath), 'npm');
   // --browser needs external Chromium tooling: refuse before the long build, never skip the browser assertions silently.
   const browser = process.argv.includes('--browser'); const nodePath = process.env.CIN_BROWSER_NODE_PATH;
   const at = process.argv.indexOf('--drop-token'); const dropToken = at > 0 ? process.argv[at + 1] : undefined; // negative test: needs --browser
   if (at > 0 && (!browser || !/^--cin-[\w-]+$/.test(dropToken ?? ''))) throw new Error('--drop-token <--cin-token-name> must be used together with --browser');
   if (browser) { const problem = browserToolingProblem(nodePath); if (problem) throw new Error(problem); }
+  // Usage and tooling errors come first, so they are reported identically on every Node; only then is the Node version checked, before the long build.
+  const nodeIssue = nodeProblem(process.versions.node, JSON.parse(readFileSync(join(ROOT, 'node_modules/jsdom/package.json'), 'utf8')).engines.node, readFileSync(join(ROOT, '.nvmrc'), 'utf8').trim()); if (nodeIssue) throw new Error(nodeIssue);
   if (!process.argv.includes('--skip-build')) { must('build', npm, ['run', 'build'], ROOT); ok('built the library'); }
   const cleanups = [];
   await withTemp(async (tmp) => {
