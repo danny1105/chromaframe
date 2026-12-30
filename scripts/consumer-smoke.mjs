@@ -8,6 +8,7 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { browserToolingProblem, runBrowser } from './consumer/browser.mjs';
 import { findProblems } from './check-react-aria-dedupe.mjs';
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -34,7 +35,12 @@ export const privateFindings = (text) => PRIVATE.filter(([re]) => re.test(text))
 // Peer ranges of the form "^18.2 || ^19".
 export const satisfiesPeer = (range, version) => { const [maj, min] = version.split('.').map(Number); return range.split('||').some((r) => { const [a, b = '0'] = r.trim().replace('^', '').split('.'); return maj === Number(a) && min >= Number(b); }); };
 export const exportProblems = (names) => [...PUBLIC_EXPORTS.filter((n) => !names.includes(n)).map((n) => `missing export ${n}`), ...names.filter((n) => !PUBLIC_EXPORTS.includes(n)).map((n) => `unexpected export ${n}`)];
-export function withTemp(fn) { const dir = mkdtempSync(join(tmpdir(), 'cin-consumer-')); try { return fn(dir); } finally { rmSync(dir, { recursive: true, force: true }); } }
+// Removes the directory when `fn` returns, throws, or (for an async fn) settles.
+export function withTemp(fn) {
+  const dir = mkdtempSync(join(tmpdir(), 'cin-consumer-')); const clean = () => rmSync(dir, { recursive: true, force: true });
+  let result; try { result = fn(dir); } catch (error) { clean(); throw error; }
+  return typeof result?.then === 'function' ? result.finally(clean) : (clean(), result);
+}
 
 const run = (cmd, args, cwd) => spawnSync(cmd, args, { cwd, env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 const must = (what, cmd, args, cwd) => { const r = run(cmd, args, cwd); if (r.status !== 0) throw new Error(`${what} failed (exit ${r.status})\n${(r.stdout + r.stderr).split('\n').slice(-25).join('\n')}`); return r; };
@@ -73,12 +79,17 @@ console.log(JSON.stringify({ names: Object.keys(mod), entry: import.meta.resolve
   blocked: Object.fromEntries(${JSON.stringify(BLOCKED)}.map((s) => [s, code('chromaframe/' + s)])), pkg: import.meta.resolve('chromaframe/package.json') }));
 `;
 
-function main() {
+async function main() {
   const lib = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
   const dev = lib.devDependencies; const npm = join(dirname(process.execPath), 'npm');
+  // --browser needs external Chromium tooling: refuse before the long build, never skip the browser assertions silently.
+  const browser = process.argv.includes('--browser'); const nodePath = process.env.CIN_BROWSER_NODE_PATH;
+  if (browser) { const problem = browserToolingProblem(nodePath); if (problem) throw new Error(problem); }
   if (!process.argv.includes('--skip-build')) { must('build', npm, ['run', 'build'], ROOT); ok('built the library'); }
-  withTemp((tmp) => {
-    for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, () => { rmSync(tmp, { recursive: true, force: true }); process.exit(130); });
+  const cleanups = [];
+  await withTemp(async (tmp) => {
+    // One handler: stop the static server and the checker child first, then remove the temporary consumer.
+    for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, () => { for (const stop of cleanups.splice(0)) try { stop(); } catch {} rmSync(tmp, { recursive: true, force: true }); process.exit(130); });
     assert(!realpathSync(tmp).startsWith(ROOT + sep), 'the consumer must live outside the repository');
     const pack = join(tmp, 'pack'); const app = join(tmp, 'app'); mkdirSync(pack); mkdirSync(join(app, 'src'), { recursive: true });
     // 1. A real tarball and its inventory.
@@ -149,10 +160,12 @@ function main() {
     const counts = Object.fromEntries([...matrix.stdout.matchAll(/^ℹ (tests|pass|fail|skipped) (\d+)/gm)].map((m) => [m[1], Number(m[2])]));
     assert(counts.tests > 0 && counts.pass === counts.tests && !counts.fail && !counts.skipped, `render matrix counts: ${JSON.stringify(counts)}`);
     ok(`render matrix in jsdom against the installed package: ${counts.pass} of ${counts.tests} tests passed (components, theme and mode switching, identity, values, focus, open overlays, nested scopes, forms, Select in Dialog)`);
-    console.log('consumer smoke test passed; temporary files removed');
+    // 7. (--browser) The same installed package in a production build, in real Chromium: CSS coexistence.
+    if (browser) await runBrowser({ app, nm: join(app, 'node_modules'), env, nodePath, cleanups, ok });
+    console.log(`consumer smoke test passed${browser ? ' (including the Chromium checks)' : ''}; temporary files removed`);
   });
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
-  try { main(); } catch (error) { console.error(`consumer smoke test FAILED: ${error.message}`); process.exitCode = 1; }
+  main().catch((error) => { console.error(`consumer smoke test FAILED: ${error.message}`); process.exitCode = 1; });
 }
